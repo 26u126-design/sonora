@@ -6,6 +6,9 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -18,15 +21,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci && npm run build && npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: npm ci && npm run build && npx cap copy android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Sonora-android-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: sonora-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Sonora-android-debug.apk
 
   desktop:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -36,11 +41,18 @@ jobs:
         with:
           node-version: 22
       - run: npm ci && npm run build
+      - run: npm install --no-save electron electron-builder
       - run: npx electron-builder --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: sonora-${{ matrix.os }}
-          path: releases/*
+          path: |
+            releases/*.exe
+            releases/*.AppImage
+            releases/*.deb
+            releases/*.dmg
+            releases/*.zip
+          if-no-files-found: warn
 
   ios:
     runs-on: macos-latest
@@ -49,11 +61,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci && npm run build && npx cap sync ios
+      - run: npm ci && npm run build && npx cap copy ios
       - run: |
           cd ios/App
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO -archivePath build/Sonora.xcarchive archive
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO -archivePath build/Sonora.xcarchive archive
+          mkdir -p build/Payload
+          cp -r build/Sonora.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && zip -r ../../Sonora-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: sonora-ios-archive
-          path: ios/App/build/Sonora.xcarchive
+          name: sonora-ios-ipa
+          path: Sonora-ios-unsigned.ipa
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, desktop, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist-artifacts/*.apk
+            dist-artifacts/*.exe
+            dist-artifacts/*.AppImage
+            dist-artifacts/*.deb
+            dist-artifacts/*.dmg
+            dist-artifacts/*.zip
+            dist-artifacts/*.ipa
