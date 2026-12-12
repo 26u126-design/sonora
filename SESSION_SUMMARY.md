@@ -4,94 +4,96 @@
 
 ## Quick Facts
 - **Project folder:** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora`
-- **Latest Android APK:** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora\releases\Sonora-v1.0.0-android-debug.apk` (`5.29 MB`, `5,287,697` bytes, built `2026-12-12 11:48`)
+- **GitHub repository:** https://github.com/26u126-design/sonora (`main`)
+- **Live website (GitHub Pages):** https://26u126-design.github.io/sonora/
+- **Latest Android APK:** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora\releases\Sonora-v1.0.0-android-debug.apk` (`5,594,617` bytes, built `2026-12-12 18:07`)
 - **Local dev server:** `node server/index.js` → `http://localhost:4170`
 - **Frontend stack:** React 18 + Vite 6 + Lucide icons (`src/`)
 - **Backend stack:** Node.js + Express (`server/`) — **optional** (Android APK runs 100% standalone using `CapacitorHttp`)
 - **Native mobile:** Capacitor (`@capacitor/core`, `@capacitor/android`, `@capacitor/ios`, `@capacitor/app`, `@capacitor/status-bar`)
 - **Desktop scaffolding:** Electron (`electron/main.cjs`, `electron-builder.json`) + GitHub Actions matrix (`.github/workflows/release.yml`)
-- **Local build toolchain:** JDK 21 Temurin (`C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`) + Android SDK (`C:\Users\MUKUNTH S.K\AppData\Local\Android\Sdk`, `build-tools 35/36`, `platforms android-36/37`)
+- **CI/CD Pages:** `.github/workflows/pages.yml` (auto-builds & deploys `dist/` on push to `main`)
+- **Local build toolchain:** JDK 21 Temurin (`C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`) + Android SDK (`C:\Users\MUKUNTH S.K\AppData\Local\Android\Sdk`, `build-tools 35/36`, `platforms android-36/37`) + GitHub CLI (`gh v2.106.1`)
 
 ---
 
 ## Active Plugins (Spotify Completely Removed)
 1. **`jiosaavn` (JioSaavn HD v2.4.2)** — `server/plugins/jiosaavn.js`
    - Direct JioSaavn v4 search, autocomplete, charts, and pure-JS DES-ECB stream decryption (`crypto-js` key `38346591`) for full-length **320 kbps AAC** (`.m4a`) streams + HD `500×500` artwork.
+   - Artist search (`searchArtists`), full artist page (`getArtistPage`: `n_song=50&n_album=50` + `singles` + dedicated/featured playlists), and album/playlist detail (`getCollection`).
+   - Smart Unicode-aware 3-pass audio matcher for downloads (handles Devanagari/regional titles, `" - Lyrical"` / `"| Movie"` noise, blocks 1-word generic false positives, verified 7/7 live).
 2. **`ytmusic` (YouTube Music v3.0.0)** — `server/plugins/ytmusic.js`
-   - Direct YouTube Music Innertube (`https://music.youtube.com/youtubei/v1/search`, `WEB_REMIX` songs filter) + search suggestions.
+   - Direct YouTube Music Innertube (`WEB_REMIX` songs filter) + search suggestions.
+   - Artist search (`searchArtists`), full artist page (`getArtistPage`: top songs, videos/live performances, albums/singles/EPs/featured playlists), and collection browse (`getCollection`).
+   - Attaches `channelId` to song results.
 3. **`youtube` (YouTube v3.0.0)** — `server/plugins/youtube.js`
-   - Direct YouTube Innertube (`https://www.youtube.com/youtubei/v1/search`, `WEB`) returning **everything verbatim** (songs, trailers, teasers, podcasts, clips — no hidden `" song"` suffix).
-   - Also implements `searchPlaylists(query, limit)` (`params: 'EgIQAw=='`) and `getPlaylistVideos(playlistId)` (`browseId: 'VL' + id`) supporting both `lockupViewModel` and `playlistRenderer` / `playlistVideoRenderer`.
+   - Direct YouTube Innertube search returning **everything verbatim** (songs, trailers, teasers, podcasts, clips), parsing `videoRenderer`, `compactVideoRenderer`, `gridVideoRenderer`, `lockupViewModel`, `richItemRenderer`, and nested `shelfRenderer` items (`12s` timeout).
+   - Full **channel search & browse** (`searchChannels`, `resolveChannelId` for `UC...`/`@handle`/URLs, `getChannel` with automatic continuation pagination up to 120 videos & 200 playlists, plus `getChannelMore` for Load More).
+   - Playlist search (`searchPlaylists`, `params: 'EgIQAw=='`) & browse (`getPlaylistVideos`).
+   - Attaches `channelId` to video and playlist search results.
 4. **`lrclib` (LRCLIB Lyrics v1.3.0)** — `server/plugins/lrclib.js`
-   - Live time-synced karaoke LRC lyrics with plain-text fallback and click-to-seek.
-
-*(Spotify was completely removed because public Spotify/iTunes APIs only expose 30-second preview clips without DRM.)*
+   - Live time-synced karaoke LRC lyrics with plain-text fallback and click-to-seek (automatically skipped when offline).
 
 ---
 
 ## Key Architecture & Engineering Decisions
 - **Standalone Mobile Engine (`src/engine/nativeClient.js` + `src/engine/crypto.js`):**
-  - `src/api/client.js` automatically routes to Express `/api/*` in web dev and to `NativeSonoraAPI` (`CapacitorHttp`) inside Android/iOS/Electron — zero localhost server needed on phones.
-- **Direct YouTube & YT Music Playback (`src/hooks/useAudio.js`):**
-  - Probing 9 Innertube clients proved Google returns `HTTP 403` past the first ~512 KB chunk on unauthenticated `googlevideo.com` URLs without PO Tokens (even on `itag=140`).
-  - Solved cleanly with a **dual-engine controller** in `useAudio.js`:
-    - **JioSaavn HD** plays direct `320 kbps AAC` via `<audio>` (no `crossOrigin="anonymous"`, avoids Android WebView CORS failures).
-    - **YouTube & YouTube Music** play **directly from YouTube** via a persistent off-screen **official YouTube IFrame JS API** player (`<div id="sonora-yt-host">` positioned at `top: -9999; left: -9999; clipPath: inset(100%)` inside `App.jsx`).
-    - Zero JioSaavn conversion for YouTube tracks, zero `403`s, zero random wrong songs, seamless playback across tabs.
-- **Auto-Updating & Self-Healing Plugin Engine (`server/engine/pluginManager.js`, `server/engine/smartResolver.js`):**
-  - Semantic version update checking against `server/plugins/manifest.json` (plus custom GitHub raw manifest URLs).
-  - Live mirror health probes, atomic updates with rollback snapshots, rolling activity log, and background scheduler.
-  - Strict `track.source` guards in every plugin's `resolveStream()`.
+  - `src/api/client.js` routes to Express `/api/*` in local web dev and to `NativeSonoraAPI` (`CapacitorHttp`) inside Android/iOS/Electron and static `*.github.io` deployments.
+- **Triple-Mode Audio Engine (`src/hooks/useAudio.js` + `SonoraMediaService.java` + `LocalAudioServer.java`):**
+  - **Offline Downloaded Files:** Played directly via native Android `MediaPlayer` using `FileInputStream.getFD()` (`nativePlayLocalFile`) from `Downloads/Sonora/` (plus `LocalAudioServer` loopback `127.0.0.1` `206` Range HTTP fallback) — works in Airplane Mode with zero internet calls.
+  - **JioSaavn HD (Online):** Played via native Android `MediaPlayer` inside `SonoraMediaService` (`foregroundServiceType="mediaPlayback"`, `AudioFocusRequest`, `PARTIAL_WAKE_LOCK`) so audio & pill survive app exit and screen off.
+  - **YouTube & YouTube Music (Direct):** Played **strictly from YouTube** via a persistent off-screen **official YouTube IFrame JS API** player (`320×180` viewport at `top: -9999; left: -9999`, omitting `origin: 'https://localhost'`, single `loadVideoById`, error codes surfaced cleanly).
+    - **Zero JioSaavn shifting:** YouTube/YT Music tracks are **never** auto-switched to JioSaavn on exit or error.
+    - *(Why IFrame instead of raw `googlevideo.com` URLs? Verified live on a 2-hour Nikhil Kamath podcast: Google returns `206` at `0 KB` & `512 KB`, then `HTTP 403` at `2 MB+` without PO Tokens.)*
+  - Live `isNativeAudioAvailable()` check on every play call (prevents stale frame-0 `false` when WebView injects `SonoraAndroid` after mount).
+- **Android 16 Live Camera-Cutout Pill (No PiP):**
+  - `android:supportsPictureInPicture="false"` and `onUserLeaveHint()` cleared — **only the pill** shows when exiting Sonora.
+  - `SonoraMediaService.java` uses `Notification.MediaStyle` + `MediaSession` + `IMPORTANCE_DEFAULT` silent channel (`sonora_live_capsule_v2`) + `POST_PROMOTED_NOTIFICATIONS` + API 36 `setShortCriticalText` / `setRequestPromotedOngoing(true)` + crisp white vector icon (`res/drawable/ic_sonora_stat.xml`).
+  - Tap once → expands small card with song name, artist, and **Prev / Play-Pause / Next** (handled via `BROADCAST_MEDIA_CMD` without leaving your current app). Tap again → opens Sonora.
+  - `MainActivity.java` overrides `onPause()` / `onStop()` to keep WebView & JS timers alive when `isMusicPlaying` is `true` (including buffering).
 
 ---
 
 ## UI, Features & Android-Specific Polish
-- **Theme:** Matte charcoal (`#0c0c0f` / `#141418` / `#18181d`), `1px` hairlines, `Inter` font, warm rose accent (`#f43f5e`) — no neon rainbow AI-slop.
-- **Custom Logo & Android Icons:** Generated custom emblem (matte charcoal, 3 stepped rose soundwave bars framed by white vinyl arcs) saved at `public/sonora-logo.png`, installed across `mipmap-mdpi` / `hdpi` / `xhdpi` / `xxhdpi` / `xxxhdpi` (`ic_launcher.png`, `ic_launcher_round.png`, `ic_launcher_foreground.png`), adaptive icons, `drawable/splash.png`, and `index.html` favicon.
-- **Android 15/16 Edge-to-Edge Screen Fit (`MainActivity.java`, `styles.xml`):**
-  - Native `ViewCompat.setOnApplyWindowInsetsListener` pads `android.R.id.content` for `systemBars() | displayCutout() | ime()`.
-  - Dark `#0c0c0f` status & navigation bars with white icons.
-  - WebView locked (`setUseWideViewPort(false)`, `setLoadWithOverviewMode(false)`, `setTextZoom(100)`, `setSupportZoom(false)`, `setMediaPlaybackRequiresUserGesture(false)`).
-- **Fixed Mobile Search Bar (`src/index.css`, `src/components/SearchView.jsx`):**
-  - `width: 100%; max-width: 100%; min-width: 0; font-size: 16px` prevents Android WebView auto-zoom and overflow.
-  - Non-overlapping vertical stack so the 4 source chips (`All`, `JioSaavn`, `YT Music`, `YouTube`, `Playlists`) never cover the search bar.
-- **Floating PiP + Live Status-Bar Capsule (`MainActivity.java`, `SonoraMediaService.java`):**
-  - `supportsPictureInPicture="true"` enters PiP mini-window automatically on `onUserLeaveHint()` when playing.
-  - `SonoraMediaService.java` runs an ongoing `mediaPlayback` foreground notification (`POST_NOTIFICATIONS` requested on Android 13+) with `Prev / Play-Pause / Next` wired back to Sonora via `onNewIntent()`.
-- **Dynamic Island–style Camera-Notch Popup (`src/components/CameraIsland.jsx`):**
-  - Centered pill near top camera cutout showing mini artwork, title, and animated waveform bars; expands on tap for controls & progress.
-- **History & Sequential Queue (`src/App.jsx`, `src/components/LibraryView.jsx`):**
-  - Play History (`sonora_play_history`, max 50) & Search History (`sonora_search_history`, max 20) persisted in `localStorage`.
-  - Clicking a track in History snapshots the exact list order, disables shuffle, and suppresses reordering so **Next** always plays the very next item in History.
-- **Playlists (`src/components/PlaylistView.jsx`, `LibraryView.jsx`, `SearchView.jsx`):**
-  - Create custom playlists (`sonora_playlists` in `localStorage`), add tracks via the `+` modal picker, delete playlists/tracks.
-  - Search YouTube playlists both **inline inside `All` search** and in the **`Playlists` tab** (up to 30 results, e.g. `"Nikhil Kamath WTF"`).
-  - Import YouTube playlists by URL (`?list=...`) or ID; browse videos inside, Play All, Shuffle, or Save to Library.
-- **Download Feature (`MainActivity.java`, `server/index.js`, `nativeClient.js`, `SearchView.jsx`, `NowPlayingModal.jsx`):**
-  - Download button resolves `320 kbps AAC` (`.m4a`).
-  - On Android APK, uses native `DownloadManager` → saves to **`Downloads/Sonora/<file>.m4a`** with a completion notification.
-  - On web/desktop, triggers browser download.
-- **Background Playback & Extras:**
-  - `MediaSession` metadata, `playbackState`, `setPositionState`, lockscreen handlers, `WakeLock`, and **Sleep Timer** (`src/components/SleepTimerModal.jsx`) with smooth volume fade-out.
+- **Theme:** Matte charcoal (`#0c0c0f` / `#141418` / `#18181d`), `1px` hairlines, `Inter` font, warm rose accent (`#f43f5e`).
+- **Custom Logo & Android Icons:** Installed across `mipmap-mdpi` / `hdpi` / `xhdpi` / `xxhdpi` / `xxxhdpi`, adaptive icons, `drawable/splash.png`, and `index.html` favicon.
+- **Multi-Source Search (`SearchView.jsx`):**
+  - Filter chips: `All`, `JioSaavn`, `YT Music`, `YouTube`, `Channels` (`Playlists` chip removed).
+  - Shows inline **Channels** (from all 3 sources) & **Playlists** in `All` mode.
+  - Clickable artist/channel names on JioSaavn, YT Music, YouTube tracks, playlists, and inside `NowPlayingModal.jsx`.
+  - Clear `hasSearched` / `searchError` empty-state UI with **Retry** button.
+  - Fixed Android keyboard overlap: `MainActivity.java` excludes `ime()` from root padding and sets `android:windowSoftInputMode="adjustNothing"`; `body.ime-open` hides `.sidebar`, `.mini-player`, and `.toast-container` while typing, and submitting **Go** blurs the input.
+- **Multi-Source Channel / Artist Pages (`ChannelView.jsx`):**
+  - Supports **YouTube**, **YT Music**, and **JioSaavn** with source-aware badges/tabs (`Songs` / `Tracks & Videos` / `Videos` and `Playlists & Albums` / `Playlists`).
+  - Optional banner, avatar, handle, followers/subscribers, expandable description, **Play All**, **Shuffle**, **Download All**, **Subscribe** toggle (persisted by `(id, source)` in `sonora_subscribed_channels`), and **Load More** continuation pagination.
+- **Recently Played List & Dedicated Screen (`DiscoverView.jsx`, `RecentlyPlayedView.jsx`):**
+  - Converted **Recently Played** on Discover to the same `track-grid-2` list style as **Trending Right Now** (latest 6 items).
+  - Clicking **Recently Played** or **See all (N)** opens `RecentlyPlayedView` with full ordered history, **Play All**, **Shuffle**, **Clear**, Download, Add to playlist, and Like.
+- **Honest Downloads, Download as Playlist & Saved vs Downloaded (`LibraryView.jsx`, `MainActivity.java`, `App.jsx`):**
+  - Individual Download buttons across `DiscoverView`, `ChartView`, `PlaylistView`, `ChannelView`, `SearchView`, `RecentlyPlayedView`, `LibraryView`, and `NowPlayingModal`.
+  - Real `DownloadManager` `BroadcastReceiver` tracks `ACTION_DOWNLOAD_COMPLETE`, verifies `STATUS_SUCCESSFUL && bytes > 0`, and emits `sonora-download-status` (`FILE` / `DL...` / `FAIL` badges with real MB size and Retry button).
+  - `listDownloadedFiles()` recursively scans `Downloads/Sonora/` to reconcile `localStorage` against actual files on disk (**Verify** button in Library).
+  - **Download as Playlist** saves files into `Downloads/Sonora/<PlaylistName>/<file>.m4a` and registers them under **Library → Downloaded → Downloaded Playlists** with `X/Y downloaded` and **Retry missing**.
+  - Library tabs clearly separate **Saved** (hearted streaming songs) from **Downloaded** (verified offline files on device).
 
 ---
 
 ## Key Files Map
 - **Android Native:**
-  - `android/app/src/main/java/app/sonora/music/MainActivity.java` (insets, PiP, `SonoraAndroid` JS bridge, `DownloadManager`, `onNewIntent`)
-  - `android/app/src/main/java/app/sonora/music/SonoraMediaService.java` (ongoing live media notification)
-  - `android/app/src/main/AndroidManifest.xml` (permissions, PiP, foreground service)
-  - `android/app/src/main/res/values/styles.xml` (`#0c0c0f` bars)
-  - `android/app/src/main/res/mipmap-*/` & `drawable/splash.png` (custom Sonora logo)
+  - `android/app/src/main/java/app/sonora/music/MainActivity.java` (insets, `ime-open`, `SonoraAndroid` bridge, `DownloadManager` receiver, `LocalAudioServer`, `nativePlay*`, `onPause`/`onStop` keep-alive)
+  - `android/app/src/main/java/app/sonora/music/SonoraMediaService.java` (native `MediaPlayer`, `AudioFocusRequest`, `PARTIAL_WAKE_LOCK`, `MediaSession`, `MediaStyle`, API 36 live pill)
+  - `android/app/src/main/java/app/sonora/music/LocalAudioServer.java` (loopback `127.0.0.1` HTTP server with `206` Range seeking)
+  - `android/app/src/main/res/drawable/ic_sonora_stat.xml` (monochrome status-bar vector icon)
+  - `android/app/src/main/AndroidManifest.xml` (`POST_PROMOTED_NOTIFICATIONS`, `adjustNothing`, `supportsPictureInPicture="false"`)
 - **Web / UI (`src/`):**
   - `src/App.jsx`, `src/index.css`, `src/api/client.js`, `src/hooks/useAudio.js`
   - `src/engine/nativeClient.js`, `src/engine/crypto.js`
-  - `src/components/`: `Sidebar.jsx`, `DiscoverView.jsx`, `SearchView.jsx`, `ChartView.jsx`, `LibraryView.jsx`, `PlaylistView.jsx`, `PluginsView.jsx`, `NowPlayingModal.jsx`, `MiniPlayer.jsx`, `CameraIsland.jsx`, `LyricsPanel.jsx`, `SleepTimerModal.jsx`, `SonoraLogo.jsx`
+  - `src/components/`: `Sidebar.jsx`, `DiscoverView.jsx`, `RecentlyPlayedView.jsx`, `SearchView.jsx`, `ChartView.jsx`, `LibraryView.jsx`, `PlaylistView.jsx`, `ChannelView.jsx`, `PluginsView.jsx`, `NowPlayingModal.jsx`, `MiniPlayer.jsx`, `CameraIsland.jsx`, `LyricsPanel.jsx`, `SleepTimerModal.jsx`, `SonoraLogo.jsx`
 - **Backend (`server/`):**
   - `server/index.js`, `server/engine/pluginManager.js`, `server/engine/smartResolver.js`, `server/engine/crypto.js`, `server/engine/ytPlayer.js`
   - `server/plugins/`: `jiosaavn.js`, `ytmusic.js`, `youtube.js`, `lrclib.js`, `registry.json`, `manifest.json`
 - **Cross-Platform / CI:**
-  - `capacitor.config.json`, `electron/main.cjs`, `electron-builder.json`, `.github/workflows/release.yml`
+  - `capacitor.config.json`, `electron/main.cjs`, `electron-builder.json`, `.github/workflows/pages.yml`, `.github/workflows/release.yml`, `.gitignore`
 
 ---
 
@@ -112,7 +114,7 @@ cd "c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora"
 node server/index.js   # http://localhost:4170
 ```
 
-## Suggested Next Steps for a New Session
+## Suggested Next Steps
+- On-device verification of **Battery → Allow background activity / Unrestricted** and **Notifications → Live Alerts / Fluid Cloud** for Android 16 OEMs.
 - Build **Windows `.exe`** (`npx electron-builder --win`) / **Linux `.AppImage`** / **macOS `.dmg`** desktop installers.
-- Test and polish **Android release signing** (`.keystore` → `assembleRelease`) and **iOS** build via GitHub Actions on macOS.
-- Add true **MediaStyle** / Android 16 `Notification.ProgressStyle` polish for OEM Fluid Cloud / Live Updates capsules, or add a **Download** button on `DiscoverView.jsx` / `PlaylistView.jsx` rows too.
+- Configure **Android release signing** (`.keystore` → `assembleRelease`) and publish the APK under GitHub Releases.
