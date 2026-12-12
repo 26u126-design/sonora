@@ -1,6 +1,8 @@
 {
   "name": "sonora-music",
   "version": "1.0.0",
+  "author": "Sonora",
+  "main": "electron/main.cjs",
   "description": "Open-source, auto-updating multi-source music plugin hub & vivid player supporting JioSaavn, YouTube Music, YouTube & LRCLIB synced lyrics.",
   "type": "module",
   "license": "MIT",
