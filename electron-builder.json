@@ -1,0 +1,26 @@
+{
+  "appId": "app.sonora.music",
+  "productName": "Sonora",
+  "directories": {
+    "output": "releases"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": ["nsis", "portable"],
+    "artifactName": "${productName}-v${version}-win-${arch}.${ext}"
+  },
+  "mac": {
+    "target": ["dmg", "zip"],
+    "category": "public.app-category.music",
+    "artifactName": "${productName}-v${version}-mac-${arch}.${ext}"
+  },
+  "linux": {
+    "target": ["AppImage", "deb"],
+    "category": "Audio",
+    "artifactName": "${productName}-v${version}-linux-${arch}.${ext}"
+  }
+}

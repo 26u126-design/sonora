@@ -1,0 +1,25 @@
+{
+  "appId": "app.sonora.music",
+  "appName": "Sonora",
+  "webDir": "dist",
+  "backgroundColor": "#0c0c0f",
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "backgroundColor": "#0c0c0f"
+  },
+  "ios": {
+    "backgroundColor": "#0c0c0f",
+    "contentInset": "always"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0c0c0f",
+      "overlaysWebView": false
+    }
+  }
+}

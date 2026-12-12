@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Build outputs
+dist/
+build/
+out/
+releases/*.apk
+releases/*.aab
+releases/*.exe
+releases/*.AppImage
+releases/*.dmg
+
+# Android / Gradle build caches
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.idea/
+*.keystore
+*.jks
+
+# iOS build caches
+ios/App/Pods/
+ios/App/build/
+ios/App/App/public/
+
+# Env / OS / Editor
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

@@ -1,0 +1,36 @@
+{
+  "name": "sonora-music",
+  "version": "1.0.0",
+  "description": "Open-source, auto-updating multi-source music plugin hub & vivid player supporting JioSaavn, YouTube Music, YouTube, Spotify & LRCLIB synced lyrics.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev:server": "node server/index.js",
+    "dev:client": "vite",
+    "dev": "node server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "cap:sync": "npm run build && npx cap sync android",
+    "build:android": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "build:desktop": "npm run build && npx electron-builder --publish never",
+    "check-plugins": "node -e \"import('./server/engine/pluginManager.js').then(async m => { const mgr = new m.PluginManager(); await mgr.init(); console.log(JSON.stringify(await mgr.runHealthProbe(), null, 2)); })\""
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/status-bar": "^9.0.2",
+    "cors": "^2.8.5",
+    "crypto-js": "^4.2.0",
+    "express": "^4.21.2",
+    "lucide-react": "^0.469.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.7"
+  }
+}

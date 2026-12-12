@@ -1,0 +1,26 @@
+{
+  "repository": "sonora-official",
+  "updatedAt": "2026-12-12T00:00:00.000Z",
+  "plugins": {
+    "jiosaavn": {
+      "latestVersion": "2.4.2",
+      "releaseNotes": "Direct v4 search, HD artwork upgrade, and 320 kbps AAC decryption.",
+      "mirrors": ["https://www.jiosaavn.com/api.php", "https://saavn.dev/api"]
+    },
+    "ytmusic": {
+      "latestVersion": "3.0.0",
+      "releaseNotes": "Upgraded to direct YouTube Music Innertube (no third-party Piped mirrors needed).",
+      "mirrors": ["https://music.youtube.com/youtubei/v1/search"]
+    },
+    "youtube": {
+      "latestVersion": "3.0.0",
+      "releaseNotes": "Upgraded to direct YouTube Innertube video search (no broken Invidious mirrors).",
+      "mirrors": ["https://www.youtube.com/youtubei/v1/search"]
+    },
+    "lrclib": {
+      "latestVersion": "1.3.0",
+      "releaseNotes": "Live synced LRC karaoke timestamps with fuzzy artist/title cleanup.",
+      "mirrors": ["https://lrclib.net/api"]
+    }
+  }
+}

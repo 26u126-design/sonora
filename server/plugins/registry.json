@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 2,
+  "autoUpdateEnabled": true,
+  "autoUpdateIntervalMinutes": 30,
+  "lastCheckedAt": "2026-12-12T06:47:28.211Z",
+  "updateRepositories": [
+    {
+      "id": "sonora-official",
+      "name": "Sonora Official Plugin Index",
+      "url": "local://server/plugins/manifest.json",
+      "enabled": true,
+      "trusted": true
+    }
+  ],
+  "plugins": [
+    {
+      "id": "jiosaavn",
+      "name": "JioSaavn HD",
+      "author": "Sonora Core",
+      "description": "Direct JioSaavn v4 catalog, charts, autocomplete, and 320 kbps AAC stream decryption.",
+      "version": "2.4.2",
+      "previousVersion": "2.4.1",
+      "enabled": true,
+      "priority": 1,
+      "accent": "#10b981",
+      "badge": "SAAVN",
+      "region": "Global / IN",
+      "capabilities": [
+        "contentResolver",
+        "chartProvider",
+        "searchSuggestionProvider"
+      ],
+      "mirrors": [
+        "https://www.jiosaavn.com/api.php",
+        "https://saavn.dev/api"
+      ],
+      "activeMirror": "https://www.jiosaavn.com/api.php",
+      "status": "online",
+      "latencyMs": 332,
+      "lastUpdatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "id": "ytmusic",
+      "name": "YouTube Music",
+      "author": "Sonora Core",
+      "description": "Direct YouTube Music Innertube catalog, song search, suggestions, and HD stream matching.",
+      "version": "3.0.0",
+      "previousVersion": "2.1.1",
+      "enabled": true,
+      "priority": 2,
+      "accent": "#f43f5e",
+      "badge": "YTM",
+      "region": "Global",
+      "capabilities": [
+        "contentResolver",
+        "chartProvider",
+        "searchSuggestionProvider"
+      ],
+      "mirrors": [
+        "https://music.youtube.com/youtubei/v1/search"
+      ],
+      "activeMirror": "https://music.youtube.com/youtubei/v1/search",
+      "status": "online",
+      "latencyMs": 630,
+      "lastUpdatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "author": "Sonora Core",
+      "description": "Direct YouTube Innertube video & music search with real thumbnails and HD audio matching.",
+      "version": "3.0.0",
+      "previousVersion": "2.0.3",
+      "enabled": true,
+      "priority": 3,
+      "accent": "#f97316",
+      "badge": "YT",
+      "region": "Global",
+      "capabilities": [
+        "contentResolver",
+        "chartProvider"
+      ],
+      "mirrors": [
+        "https://www.youtube.com/youtubei/v1/search"
+      ],
+      "activeMirror": "https://www.youtube.com/youtubei/v1/search",
+      "status": "online",
+      "latencyMs": 809,
+      "lastUpdatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "id": "lrclib",
+      "name": "LRCLIB Lyrics",
+      "author": "Sonora Core",
+      "description": "Time-synced karaoke LRC lyrics provider with plain-text fallback.",
+      "version": "1.3.0",
+      "previousVersion": "1.2.1",
+      "enabled": true,
+      "priority": 4,
+      "accent": "#a78bfa",
+      "badge": "LYRICS",
+      "region": "Global",
+      "capabilities": [
+        "lyricsProvider"
+      ],
+      "mirrors": [
+        "https://lrclib.net/api"
+      ],
+      "activeMirror": "https://lrclib.net/api",
+      "status": "online",
+      "latencyMs": 511,
+      "lastUpdatedAt": "2026-12-12T00:00:00.000Z"
+    }
+  ]
+}
