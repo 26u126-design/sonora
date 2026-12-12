@@ -404,6 +404,7 @@ export default function App() {
   }, [sleepRemaining, audio, notify]);
 
   // Sync current track & playback state to Android's Live Camera-Cutout Pill
+  // Note: NEVER shift YouTube / YT Music tracks to JioSaavn when exiting the app — keep the exact source!
   useEffect(() => {
     if (!currentTrack) return;
     // When native MediaPlayer is driving playback, it owns the live pill state directly (never overwrite while buffering)
@@ -412,34 +413,6 @@ export default function App() {
       window.SonoraAndroid?.updateTrack?.(currentTrack.title || 'Sonora', currentTrack.artist || '', audio.isPlaying);
     } catch { /* web/desktop */ }
   }, [currentTrack?.id, audio.isPlaying]);
-
-  // Seamless background handoff: when leaving Sonora while a YouTube / YT Music song is playing,
-  // hand off to native Android MediaPlayer so Chromium doesn't pause the pill in the background!
-  useEffect(() => {
-    const onVis = async () => {
-      if (!document.hidden || !currentTrack) return;
-      if (audio.getEngineMode?.() !== 'yt' || !audio.isPlaying) return;
-      if (typeof window.SonoraAndroid?.nativePlay !== 'function') return;
-      const resumeAt = audio.getCurrentTime?.() || 0;
-      try {
-        const info = await SonoraAPI.resolveDownload(currentTrack);
-        if (info?.ok && info.url) {
-          setResolvedInfo({
-            ok: true,
-            mode: 'audio',
-            url: info.url,
-            quality: 'Native HD (Background)',
-            resolvedBy: 'jiosaavn',
-            smartReplaced: true,
-            isPreview: false,
-          });
-          await audio.loadAndPlay(info.url, currentTrack, resumeAt);
-        }
-      } catch { /* keep yt mode if no match */ }
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
-  }, [currentTrack, audio]);
 
   // Receive Prev / Play-Pause / Next taps from Android's Live Notification capsule
   useEffect(() => {
@@ -559,13 +532,23 @@ export default function App() {
     }
   }, [audio, notify, recordPlayHistory, downloadedTracks]);
 
-  handleStreamErrorRef.current = async () => {
+  handleStreamErrorRef.current = async (errorCode) => {
     if (!currentTrack) return;
     const failedSource = resolvedInfo?.resolvedBy || currentTrack.source;
-    // Only auto-fallback to JioSaavn/another source when the current link actually fails
-    if (failedSource !== 'jiosaavn' && !resolvedInfo?.smartReplaced) {
-      notify(`${failedSource.toUpperCase()} link failed — trying fallback source...`);
-      await playTrack(currentTrack, null, [failedSource]);
+    // Never silently shift YouTube / YT Music videos or podcasts to JioSaavn!
+    if (failedSource === 'youtube' || failedSource === 'ytmusic') {
+      const codeNum = Number(errorCode);
+      if (codeNum === 101 || codeNum === 150) {
+        notify('YouTube blocked embedded playback for this video (Error ' + codeNum + ').');
+      } else if (codeNum === 100) {
+        notify('This YouTube video is unavailable or private.');
+      } else if (codeNum === 153) {
+        notify('YouTube player rejected this embed origin (Error 153).');
+      } else if (Number.isFinite(codeNum) && codeNum > 0) {
+        notify(`YouTube playback error (${codeNum}) — try another video.`);
+      } else {
+        notify('YouTube playback failed — try again.');
+      }
       return;
     }
     notify('Stream unavailable — skipping to next track.');
@@ -770,19 +753,17 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Persistent off-screen YouTube IFrame JS player host so YT/YTM play seamlessly across all tabs */}
+      {/* Persistent off-screen YouTube IFrame JS player host (real 320x180 viewport so mobile Chromium decodes podcasts properly) */}
       <div
         aria-hidden="true"
         style={{
           position: 'fixed',
           top: -9999,
           left: -9999,
-          width: 1,
-          height: 1,
-          opacity: 0,
+          width: 320,
+          height: 180,
           pointerEvents: 'none',
           overflow: 'hidden',
-          clipPath: 'inset(100%)',
         }}
       >
         <div id="sonora-yt-host" />

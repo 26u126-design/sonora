@@ -232,29 +232,38 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
   const ensureYtPlayer = useCallback(async (videoId) => {
     const YT = await loadYouTubeIframeApi();
     if (ytPlayerRef.current && typeof ytPlayerRef.current.loadVideoById === 'function') {
-      return ytPlayerRef.current;
+      return { player: ytPlayerRef.current, created: false };
     }
-    return await new Promise((resolve) => {
+    const isLocalOrigin =
+      typeof window === 'undefined' ||
+      window.location.protocol === 'file:' ||
+      /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+    const playerVars = {
+      autoplay: 1,
+      controls: 0,
+      modestbranding: 1,
+      rel: 0,
+      playsinline: 1,
+      enablejsapi: 1,
+    };
+    if (!isLocalOrigin && window.location.origin?.startsWith('http')) {
+      playerVars.origin = window.location.origin;
+    }
+    const player = await new Promise((resolve) => {
       const host = document.getElementById('sonora-yt-host');
       if (!host) { resolve(null); return; }
-      const player = new YT.Player('sonora-yt-host', {
+      const p = new YT.Player('sonora-yt-host', {
         height: '180',
         width: '320',
         videoId,
-        playerVars: {
-          autoplay: 1,
-          controls: 0,
-          modestbranding: 1,
-          rel: 0,
-          playsinline: 1,
-          origin: window.location.origin,
-        },
+        playerVars,
         events: {
           onReady: (ev) => {
             ev.target.setVolume(Math.round(volumeRef.current * 100));
-            if (pendingYtRef.current) {
-              ev.target.loadVideoById(pendingYtRef.current);
-              pendingYtRef.current = null;
+            const nextId = pendingYtRef.current;
+            pendingYtRef.current = null;
+            if (nextId && nextId !== videoId) {
+              ev.target.loadVideoById(nextId);
             }
             ev.target.playVideo();
             resolve(ev.target);
@@ -279,17 +288,18 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
               onEndedRef.current?.();
             }
           },
-          onError: () => {
+          onError: (ev) => {
             if (modeRef.current !== 'yt') return;
             setIsBuffering(false);
             setIsPlaying(false);
             stopYtPolling();
-            onErrorRef.current?.();
+            onErrorRef.current?.(ev?.data);
           },
         },
       });
-      ytPlayerRef.current = player;
+      ytPlayerRef.current = p;
     });
+    return { player, created: true };
   }, [startYtPolling, stopYtPolling]);
 
   const loadAndPlay = useCallback(async (url, track = null, startSeconds = 0) => {
@@ -375,17 +385,23 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
       if (audioRef.current) audioRef.current.src = '';
     } catch { /* ignore */ }
     setIsBuffering(true);
+    currentTimeRef.current = 0;
     setCurrentTime(0);
     setDuration(track?.duration || 0);
-    if (track) setMediaMetadata(track);
+    if (track) {
+      setMediaMetadata(track);
+      try { window.SonoraAndroid?.updateTrack?.(track.title || 'Sonora', track.artist || '', true); } catch { /* web */ }
+    }
     pendingYtRef.current = videoId;
     try {
-      const player = await ensureYtPlayer(videoId);
+      const { player, created } = await ensureYtPlayer(videoId);
       if (player && typeof player.loadVideoById === 'function') {
         pendingYtRef.current = null;
         player.setVolume(Math.round(volumeRef.current * 100));
-        player.loadVideoById(videoId);
-        player.playVideo();
+        if (!created) {
+          player.loadVideoById(videoId);
+          player.playVideo();
+        }
         startYtPolling();
       }
     } catch {
