@@ -38,7 +38,7 @@ export function ChartView({
           <p className="page-subtitle" style={{ marginBottom: 18 }}>
             {chart.subtitle} • {tracks.length} tracks
           </p>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               className="btn-primary"
               style={{ padding: '12px 26px', fontSize: '0.92rem' }}

@@ -126,7 +126,9 @@ function loadRegistry() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
   } catch { /* ignore */ }
-  return structuredClone(DEFAULT_REGISTRY);
+  return typeof structuredClone === 'function'
+    ? structuredClone(DEFAULT_REGISTRY)
+    : JSON.parse(JSON.stringify(DEFAULT_REGISTRY));
 }
 
 function saveRegistry(reg) {
@@ -507,37 +509,6 @@ function tokenOverlap(a, b) {
   const qRatio = qHits / qt.length;
   const cRatio = (ct.length === 1 && qt.length >= 2) ? 0 : (cHits / ct.length);
   return { qRatio, cRatio, best: Math.max(qRatio, cRatio) };
-}
-
-async function resolveYoutubeAudioNative(videoId) {
-  if (!videoId || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) return null;
-  const clients = [
-    {
-      ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14)',
-      client: { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 34, hl: 'en', gl: 'IN' },
-    },
-    {
-      ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3 like Mac OS X)',
-      client: { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', hl: 'en', gl: 'IN' },
-    },
-  ];
-  for (const c of clients) {
-    try {
-      const data = await httpPostJson(
-        'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
-        { videoId, context: { client: c.client } },
-        8000
-      );
-      if (data?.playabilityStatus?.status !== 'OK') continue;
-      const formats = (data?.streamingData?.adaptiveFormats || []).filter(
-        (f) => f.mimeType?.startsWith('audio/mp4') && typeof f.url === 'string' && f.url.startsWith('http')
-      );
-      if (!formats.length) continue;
-      formats.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-      return { url: formats[0].url, quality: `${Math.round((formats[0].bitrate || 128000) / 1000)} kbps AAC` };
-    } catch { /* try next client */ }
-  }
-  return null;
 }
 
 function extractArtistTitle(rawTitle = '', rawArtist = '') {
@@ -1355,6 +1326,16 @@ export const NativeSonoraAPI = {
     if (track.streamUrl && !skipSources.has(track.source)) {
       return { ok: true, mode: 'audio', url: track.streamUrl, quality: track.quality || '320 kbps AAC', resolvedBy: track.source, smartReplaced: false, isPreview: false };
     }
+    if (track.source === 'jiosaavn' && track.rawId && !skipSources.has('jiosaavn')) {
+      try {
+        const data = await httpGetJson(`https://www.jiosaavn.com/api.php?__call=song.getDetails&_format=json&_marker=0&api_version=4&ctx=web6dot0&pids=${encodeURIComponent(track.rawId)}`, 7000);
+        const song = data.songs?.[0] || data[track.rawId];
+        const mapped = song ? mapSaavnSong(song) : null;
+        if (mapped?.streamUrl) {
+          return { ok: true, mode: 'audio', url: mapped.streamUrl, quality: mapped.quality || '320 kbps AAC', resolvedBy: 'jiosaavn', smartReplaced: false, isPreview: false };
+        }
+      } catch { /* fall through */ }
+    }
     return { ok: false, error: 'Could not play this exact track from its source.' };
   },
 
@@ -1381,21 +1362,23 @@ export const NativeSonoraAPI = {
 
   async probeHealth() {
     const reg = loadRegistry();
-    for (const p of reg.plugins) {
-      if (!p.enabled) { p.status = 'disabled'; continue; }
-      const start = Date.now();
-      try {
-        if (p.id === 'jiosaavn') await httpGetJson('https://www.jiosaavn.com/api.php?__call=autocomplete.get&_format=json&_marker=0&query=test', 5000);
-        else if (p.id === 'lrclib') await httpGetJson('https://lrclib.net/api/search?q=believer', 5000);
-        else if (p.id === 'ytmusic') await httpPostJson('https://music.youtube.com/youtubei/v1/search', { context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } }, query: 'music', params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV' }, 5000);
-        else if (p.id === 'youtube') await httpPostJson('https://www.youtube.com/youtubei/v1/search', { context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } }, query: 'music' }, 5000);
-        p.status = 'online';
-        p.latencyMs = Date.now() - start;
-      } catch {
-        p.status = 'degraded';
-        p.latencyMs = null;
-      }
-    }
+    await Promise.all(
+      reg.plugins.map(async (p) => {
+        if (!p.enabled) { p.status = 'disabled'; return; }
+        const start = Date.now();
+        try {
+          if (p.id === 'jiosaavn') await httpGetJson('https://www.jiosaavn.com/api.php?__call=autocomplete.get&_format=json&_marker=0&query=test', 5000);
+          else if (p.id === 'lrclib') await httpGetJson('https://lrclib.net/api/search?q=believer', 5000);
+          else if (p.id === 'ytmusic') await httpPostJson('https://music.youtube.com/youtubei/v1/search', { context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } }, query: 'music', params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV' }, 5000);
+          else if (p.id === 'youtube') await httpPostJson('https://www.youtube.com/youtubei/v1/search', { context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } }, query: 'music' }, 5000);
+          p.status = 'online';
+          p.latencyMs = Date.now() - start;
+        } catch {
+          p.status = 'degraded';
+          p.latencyMs = null;
+        }
+      })
+    );
     saveRegistry(reg);
     addLog('probe', 'Verified live plugin health directly from device.');
     return { state: stateWithExtras(reg) };

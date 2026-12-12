@@ -1,7 +1,7 @@
 {
   "name": "sonora-music",
   "version": "1.0.0",
-  "description": "Open-source, auto-updating multi-source music plugin hub & vivid player supporting JioSaavn, YouTube Music, YouTube, Spotify & LRCLIB synced lyrics.",
+  "description": "Open-source, auto-updating multi-source music plugin hub & vivid player supporting JioSaavn, YouTube Music, YouTube & LRCLIB synced lyrics.",
   "type": "module",
   "license": "MIT",
   "scripts": {

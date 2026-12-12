@@ -389,17 +389,9 @@ app.get('/api/lyrics', async (req, res) => {
   }
 });
 
-// --- Spotify / External URL Importer ---
-app.post('/api/import', async (req, res) => {
-  try {
-    const { url } = req.body || {};
-    const spotify = manager.getImplementation('spotify');
-    const imported = await spotify.importFromUrl(url);
-    manager.log('system', `Imported "${imported.title}" (${imported.tracks.length} tracks) via Spotify Bridge.`, 'spotify');
-    res.json(imported);
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
+// --- Legacy External URL Importer (Spotify plugin removed) ---
+app.post('/api/import', async (_req, res) => {
+  res.status(410).json({ error: 'Spotify import has been removed. Use YouTube playlist import (/api/playlists/import) instead.' });
 });
 
 // --- Plugin Hub Management ---

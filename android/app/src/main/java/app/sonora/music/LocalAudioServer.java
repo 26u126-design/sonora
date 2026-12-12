@@ -132,21 +132,34 @@ public class LocalAudioServer {
             boolean isPartial = false;
 
             if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
-                String rangeSpec = rangeHeader.substring(6).split(",")[0].trim();
-                String[] bounds = rangeSpec.split("-");
-                if (bounds.length >= 1 && !bounds[0].isEmpty()) {
-                    start = Long.parseLong(bounds[0]);
+                try {
+                    String rangeSpec = rangeHeader.substring(6).split(",")[0].trim();
+                    String[] bounds = rangeSpec.split("-", -1);
+                    if (bounds.length >= 2 && bounds[0].isEmpty() && !bounds[1].isEmpty()) {
+                        // Suffix range: bytes=-N
+                        long suffixLen = Long.parseLong(bounds[1].trim());
+                        start = Math.max(0, totalLen - suffixLen);
+                        end = totalLen - 1;
+                    } else {
+                        if (bounds.length >= 1 && !bounds[0].trim().isEmpty()) {
+                            start = Long.parseLong(bounds[0].trim());
+                        }
+                        if (bounds.length >= 2 && !bounds[1].trim().isEmpty()) {
+                            end = Long.parseLong(bounds[1].trim());
+                        }
+                    }
+                    if (start < 0) start = 0;
+                    if (end >= totalLen) end = totalLen - 1;
+                    if (start > end) {
+                        sendSimple(s.getOutputStream(), "416 Range Not Satisfiable", "");
+                        return;
+                    }
+                    isPartial = true;
+                } catch (NumberFormatException ignored) {
+                    start = 0;
+                    end = totalLen - 1;
+                    isPartial = false;
                 }
-                if (bounds.length >= 2 && !bounds[1].isEmpty()) {
-                    end = Long.parseLong(bounds[1]);
-                }
-                if (start < 0) start = 0;
-                if (end >= totalLen) end = totalLen - 1;
-                if (start > end) {
-                    sendSimple(s.getOutputStream(), "416 Range Not Satisfiable", "");
-                    return;
-                }
-                isPartial = true;
             }
 
             long contentLen = (end - start) + 1;

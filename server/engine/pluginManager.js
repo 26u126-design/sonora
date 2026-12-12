@@ -51,7 +51,7 @@ export class PluginManager {
   async init() {
     const raw = await fs.readFile(REGISTRY_PATH, 'utf-8');
     this.registry = JSON.parse(raw);
-    this.log('system', 'Sonora Plugin Engine initialized with 5 capability modules.');
+    this.log('system', 'Sonora Plugin Engine initialized with 4 capability modules.');
     await this.checkForUpdates({ silent: true });
     this.startAutoUpdateScheduler();
   }

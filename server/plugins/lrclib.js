@@ -53,7 +53,7 @@ export const lrclibPlugin = {
             synced: Boolean(d.syncedLyrics),
             lines: d.syncedLyrics ? parseLrc(d.syncedLyrics) : d.plainLyrics.split('\n').filter(Boolean).map((text, i) => ({ time: i * 4, text })),
             plainLyrics: d.plainLyrics || '',
-            source: 'LRCLIB Synced',
+            source: d.syncedLyrics ? 'LRCLIB Synced' : 'LRCLIB Plain',
           };
         }
       }

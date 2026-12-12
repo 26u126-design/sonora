@@ -14,7 +14,10 @@ function loadYouTubeIframeApi() {
     const tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
     tag.async = true;
-    tag.onerror = () => reject(new Error('Failed to load YouTube IFrame API'));
+    tag.onerror = () => {
+      ytApiPromise = null;
+      reject(new Error('Failed to load YouTube IFrame API'));
+    };
     document.head.appendChild(tag);
   });
   return ytApiPromise;
@@ -48,8 +51,12 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
   const [volume, setVolumeState] = useState(0.9);
   const [isBuffering, setIsBuffering] = useState(false);
 
+  const isPlayingRef = useRef(false);
+  const userPausedRef = useRef(false);
+
   // Sync live playback state to Android native bridge for live camera-cutout pill
   useEffect(() => {
+    isPlayingRef.current = isPlaying;
     if (modeRef.current === 'native') return;
     try {
       window.SonoraAndroid?.setPlaying?.(isPlaying);
@@ -118,6 +125,44 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
     }, 250);
   }, [stopYtPolling]);
 
+  // Recover YouTube IFrame playback when returning from background (Android WebView surface/decoder freeze)
+  useEffect(() => {
+    let lastRecoverAt = 0;
+    const recoverYt = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      if (modeRef.current !== 'yt' || !ytPlayerRef.current || !isPlayingRef.current) return;
+      const now = Date.now();
+      if (now - lastRecoverAt < 500) return;
+      lastRecoverAt = now;
+      try {
+        const p = ytPlayerRef.current;
+        const tBefore = p.getCurrentTime?.() || 0;
+        p.playVideo?.();
+        startYtPolling();
+        setTimeout(() => {
+          try {
+            if (modeRef.current !== 'yt' || !isPlayingRef.current) return;
+            const tAfter = p.getCurrentTime?.() || 0;
+            if (Math.abs(tAfter - tBefore) < 0.05) {
+              if (Number.isFinite(tBefore) && tBefore >= 0) p.seekTo?.(tBefore, true);
+              p.playVideo?.();
+            }
+          } catch { /* ignore */ }
+        }, 1200);
+      } catch { /* ignore */ }
+    };
+    document.addEventListener('visibilitychange', recoverYt);
+    window.addEventListener('focus', recoverYt);
+    window.addEventListener('pageshow', recoverYt);
+    window.addEventListener('sonora-app-resume', recoverYt);
+    return () => {
+      document.removeEventListener('visibilitychange', recoverYt);
+      window.removeEventListener('focus', recoverYt);
+      window.removeEventListener('pageshow', recoverYt);
+      window.removeEventListener('sonora-app-resume', recoverYt);
+    };
+  }, [startYtPolling]);
+
   useEffect(() => {
     const audio = new Audio();
     audio.preload = 'auto';
@@ -152,6 +197,7 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
 
     const handleTime = () => {
       if (modeRef.current !== 'audio') return;
+      currentTimeRef.current = audio.currentTime || 0;
       setCurrentTime(audio.currentTime || 0);
       syncPositionState();
     };
@@ -196,18 +242,25 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
     if ('mediaSession' in navigator) {
       try {
         navigator.mediaSession.setActionHandler('play', () => {
-          if (modeRef.current === 'yt') ytPlayerRef.current?.playVideo?.();
-          else audio.play().catch(() => {});
+          if (modeRef.current === 'native') {
+            if (!isPlayingRef.current) window.SonoraAndroid?.nativeTogglePlay?.();
+          } else if (modeRef.current === 'yt') {
+            ytPlayerRef.current?.playVideo?.();
+          } else {
+            audio.play().catch(() => {});
+          }
         });
         navigator.mediaSession.setActionHandler('pause', () => {
-          if (modeRef.current === 'yt') ytPlayerRef.current?.pauseVideo?.();
+          if (modeRef.current === 'native') window.SonoraAndroid?.nativePause?.();
+          else if (modeRef.current === 'yt') ytPlayerRef.current?.pauseVideo?.();
           else audio.pause();
         });
         navigator.mediaSession.setActionHandler('previoustrack', () => onPrevRef.current?.());
         navigator.mediaSession.setActionHandler('nexttrack', () => onNextRef.current?.());
         navigator.mediaSession.setActionHandler('seekto', (details) => {
           if (details.seekTime == null) return;
-          if (modeRef.current === 'yt') ytPlayerRef.current?.seekTo?.(details.seekTime, true);
+          if (modeRef.current === 'native') window.SonoraAndroid?.nativeSeek?.(details.seekTime);
+          else if (modeRef.current === 'yt') ytPlayerRef.current?.seekTo?.(details.seekTime, true);
           else audio.currentTime = details.seekTime;
         });
       } catch { /* ignore */ }
@@ -252,6 +305,14 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
     const player = await new Promise((resolve) => {
       const host = document.getElementById('sonora-yt-host');
       if (!host) { resolve(null); return; }
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(readyTimer);
+        resolve(val);
+      };
+      const readyTimer = setTimeout(() => done(ytPlayerRef.current), 10000);
       const p = new YT.Player('sonora-yt-host', {
         height: '180',
         width: '320',
@@ -259,6 +320,13 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
         playerVars,
         events: {
           onReady: (ev) => {
+            try {
+              const iframe = ev.target.getIframe?.();
+              if (iframe) {
+                iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+                iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+              }
+            } catch { /* ignore */ }
             ev.target.setVolume(Math.round(volumeRef.current * 100));
             const nextId = pendingYtRef.current;
             pendingYtRef.current = null;
@@ -266,19 +334,26 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
               ev.target.loadVideoById(nextId);
             }
             ev.target.playVideo();
-            resolve(ev.target);
+            done(ev.target);
           },
           onStateChange: (ev) => {
             if (modeRef.current !== 'yt') return;
             const st = ev.data;
             if (st === YT.PlayerState.PLAYING) {
+              userPausedRef.current = false;
               setIsPlaying(true);
               setIsBuffering(false);
               if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
               startYtPolling();
             } else if (st === YT.PlayerState.PAUSED) {
+              // If YouTube paused automatically on background/visibility loss (user did NOT tap Pause), resume immediately!
+              if (!userPausedRef.current && document.visibilityState === 'hidden') {
+                try { ev.target.playVideo(); } catch { /* ignore */ }
+                return;
+              }
               setIsPlaying(false);
               setIsBuffering(false);
+              stopYtPolling();
               if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
             } else if (st === YT.PlayerState.BUFFERING) {
               setIsBuffering(true);
@@ -298,6 +373,13 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
         },
       });
       ytPlayerRef.current = p;
+      try {
+        const iframe = p.getIframe?.() || document.querySelector('iframe#sonora-yt-host');
+        if (iframe) {
+          iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+          iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+        }
+      } catch { /* ignore */ }
     });
     return { player, created: true };
   }, [startYtPolling, stopYtPolling]);
@@ -380,6 +462,7 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
       try { window.SonoraAndroid.nativeStopEngine?.(); } catch { /* ignore */ }
     }
     modeRef.current = 'yt';
+    userPausedRef.current = false;
     try {
       audioRef.current?.pause();
       if (audioRef.current) audioRef.current.src = '';
@@ -421,8 +504,13 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
       if (!p) return;
       try {
         const st = p.getPlayerState?.();
-        if (st === 1) p.pauseVideo();
-        else p.playVideo();
+        if (st === 1) {
+          userPausedRef.current = true;
+          p.pauseVideo();
+        } else {
+          userPausedRef.current = false;
+          p.playVideo();
+        }
       } catch { /* ignore */ }
       return;
     }
@@ -439,6 +527,7 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
     if (modeRef.current === 'native') {
       try { window.SonoraAndroid?.nativePause?.(); } catch { /* ignore */ }
     } else if (modeRef.current === 'yt') {
+      userPausedRef.current = true;
       try { ytPlayerRef.current?.pauseVideo?.(); } catch { /* ignore */ }
     } else {
       audioRef.current?.pause();
@@ -451,14 +540,21 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
     const timer = setInterval(() => {
       step += 1;
       const v = Math.max(0, startVol * (1 - step / 10));
-      if (modeRef.current === 'yt') {
+      if (modeRef.current === 'native') {
+        try { window.SonoraAndroid?.nativeSetVolume?.(v); } catch { /* ignore */ }
+      } else if (modeRef.current === 'yt') {
         try { ytPlayerRef.current?.setVolume?.(Math.round(v * 100)); } catch { /* ignore */ }
       } else if (audioRef.current) {
         audioRef.current.volume = v;
       }
       if (step >= 10) {
         clearInterval(timer);
-        if (modeRef.current === 'yt') {
+        if (modeRef.current === 'native') {
+          try {
+            window.SonoraAndroid?.nativePause?.();
+            window.SonoraAndroid?.nativeSetVolume?.(startVol);
+          } catch { /* ignore */ }
+        } else if (modeRef.current === 'yt') {
           try { ytPlayerRef.current?.pauseVideo?.(); ytPlayerRef.current?.setVolume?.(Math.round(startVol * 100)); } catch { /* ignore */ }
         } else if (audioRef.current) {
           audioRef.current.pause();
@@ -473,20 +569,25 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
     if (modeRef.current === 'native') {
       const clamped = Math.max(0, time);
       try { window.SonoraAndroid?.nativeSeek?.(clamped); } catch { /* ignore */ }
+      currentTimeRef.current = clamped;
       setCurrentTime(clamped);
       return;
     }
     if (modeRef.current === 'yt') {
+      const clamped = Math.max(0, time);
       try {
-        ytPlayerRef.current?.seekTo?.(Math.max(0, time), true);
-        setCurrentTime(Math.max(0, time));
+        ytPlayerRef.current?.seekTo?.(clamped, true);
+        currentTimeRef.current = clamped;
+        setCurrentTime(clamped);
       } catch { /* ignore */ }
       return;
     }
     const audio = audioRef.current;
     if (!audio) return;
-    audio.currentTime = Math.max(0, Math.min(audio.duration || time, time));
-    setCurrentTime(audio.currentTime);
+    const clamped = Math.max(0, Math.min(audio.duration || time, time));
+    audio.currentTime = clamped;
+    currentTimeRef.current = clamped;
+    setCurrentTime(clamped);
   }, []);
 
   const setVolume = useCallback((v) => {

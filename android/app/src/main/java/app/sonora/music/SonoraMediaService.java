@@ -296,6 +296,26 @@ public class SonoraMediaService extends Service {
         }
     }
 
+    private void playNative() {
+        if (!nativeMode || mediaPlayer == null || !isPrepared) {
+            dispatchToApp("toggle");
+            return;
+        }
+        try {
+            if (!mediaPlayer.isPlaying()) {
+                requestAudioFocus();
+                mediaPlayer.start();
+                isPlaying = true;
+                updateWakeLock(true);
+                startProgressTicker();
+                updateMediaSessionState();
+                refreshNotification();
+                emitAudioState(true, false, false, false);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private void pauseNative() {
         if (!nativeMode || mediaPlayer == null || !isPrepared) return;
         try {
@@ -334,13 +354,13 @@ public class SonoraMediaService extends Service {
         mediaSession.setCallback(new MediaSession.Callback() {
             @Override
             public void onPlay() {
-                if (nativeMode) toggleNativePlay();
+                if (nativeMode) playNative();
                 else dispatchToApp("toggle");
             }
 
             @Override
             public void onPause() {
-                if (nativeMode) toggleNativePlay();
+                if (nativeMode) pauseNative();
                 else dispatchToApp("toggle");
             }
 
@@ -524,7 +544,8 @@ public class SonoraMediaService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String shortLabel = currentTitle.length() > 14 ? currentTitle.substring(0, 13).trim() + "…" : currentTitle;
+        String safeTitle = currentTitle == null || currentTitle.isEmpty() ? "Sonora" : currentTitle;
+        String shortLabel = safeTitle.length() > 14 ? safeTitle.substring(0, 13).trim() + "…" : safeTitle;
         if (!isPlaying) shortLabel = "Paused";
 
         Notification.MediaStyle mediaStyle = new Notification.MediaStyle()

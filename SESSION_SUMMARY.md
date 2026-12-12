@@ -6,7 +6,7 @@
 - **Project folder:** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora`
 - **GitHub repository:** https://github.com/26u126-design/sonora (`main`)
 - **Live website (GitHub Pages):** https://26u126-design.github.io/sonora/
-- **Latest Android APK:** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora\releases\Sonora-v1.0.0-android-debug.apk` (`5,594,617` bytes, built `2026-12-12 18:07`)
+- **Latest Android APK:** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora\releases\Sonora-v1.0.0-android-debug.apk` (`5,594,617` bytes, built `2026-12-12 18:49`)
 - **Local dev server:** `node server/index.js` → `http://localhost:4170`
 - **Frontend stack:** React 18 + Vite 6 + Lucide icons (`src/`)
 - **Backend stack:** Node.js + Express (`server/`) — **optional** (Android APK runs 100% standalone using `CapacitorHttp`)
@@ -50,7 +50,7 @@
   - `android:supportsPictureInPicture="false"` and `onUserLeaveHint()` cleared — **only the pill** shows when exiting Sonora.
   - `SonoraMediaService.java` uses `Notification.MediaStyle` + `MediaSession` + `IMPORTANCE_DEFAULT` silent channel (`sonora_live_capsule_v2`) + `POST_PROMOTED_NOTIFICATIONS` + API 36 `setShortCriticalText` / `setRequestPromotedOngoing(true)` + crisp white vector icon (`res/drawable/ic_sonora_stat.xml`).
   - Tap once → expands small card with song name, artist, and **Prev / Play-Pause / Next** (handled via `BROADCAST_MEDIA_CMD` without leaving your current app). Tap again → opens Sonora.
-  - `MainActivity.java` overrides `onPause()` / `onStop()` to keep WebView & JS timers alive when `isMusicPlaying` is `true` (including buffering).
+  - `MainActivity.java` overrides `onPause()` / `onStop()` / `onResume()` and uses `SonoraWebView` (subclassing `CapacitorWebView` to spoof `onWindowVisibilityChanged` / `dispatchWindowVisibilityChanged` → `View.VISIBLE` + `RENDERER_PRIORITY_IMPORTANT`) so WebView, JS timers, and YouTube IFrame playback keep running cleanly in the background without pausing.
 
 ---
 

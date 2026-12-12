@@ -2,7 +2,6 @@ package app.sonora.music;
 
 import android.Manifest;
 import android.app.DownloadManager;
-import android.app.PictureInPictureParams;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -15,7 +14,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
-import android.util.Rational;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -43,6 +41,12 @@ public class MainActivity extends BridgeActivity {
     private BroadcastReceiver mediaCmdReceiver;
     private BroadcastReceiver audioStateReceiver;
     private LocalAudioServer localAudioServer;
+
+    private String sanitizeFileName(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "sonora_track.m4a";
+        String cleaned = raw.replaceAll("[\\\\/:*?\"<>|]", "").replace("..", "").trim();
+        return cleaned.isEmpty() ? "sonora_track.m4a" : cleaned;
+    }
 
     private String sanitizeFolder(String raw) {
         if (raw == null) return "";
@@ -87,10 +91,15 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void setMusicPlayingState(boolean playing) {
+        isMusicPlaying = playing;
+        SonoraWebView.setKeepAliveInBackground(playing);
+    }
+
     private class SonoraBridge {
         @JavascriptInterface
         public void setPlaying(boolean playing) {
-            isMusicPlaying = playing;
+            setMusicPlayingState(playing);
             updateMediaNotification(lastTitle, lastArtist, playing);
         }
 
@@ -98,7 +107,7 @@ public class MainActivity extends BridgeActivity {
         public void updateTrack(String title, String artist, boolean playing) {
             if (title != null && !title.isEmpty()) lastTitle = title;
             if (artist != null && !artist.isEmpty()) lastArtist = artist;
-            isMusicPlaying = playing;
+            setMusicPlayingState(playing);
             updateMediaNotification(lastTitle, lastArtist, playing);
         }
 
@@ -117,7 +126,7 @@ public class MainActivity extends BridgeActivity {
         public void nativePlayAt(String url, String title, String artist, double startSeconds) {
             if (title != null && !title.isEmpty()) lastTitle = title;
             if (artist != null && !artist.isEmpty()) lastArtist = artist;
-            isMusicPlaying = true;
+            setMusicPlayingState(true);
             sendServiceIntent(new Intent(MainActivity.this, SonoraMediaService.class)
                 .setAction(SonoraMediaService.ACTION_PLAY_URL)
                 .putExtra("url", url)
@@ -143,7 +152,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void nativePause() {
-            isMusicPlaying = false;
+            setMusicPlayingState(false);
             sendServiceIntent(new Intent(MainActivity.this, SonoraMediaService.class)
                 .setAction(SonoraMediaService.ACTION_NATIVE_PAUSE));
         }
@@ -176,7 +185,7 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public boolean downloadFileToFolder(String url, String fileName, String trackId, String folderName) {
             try {
-                String safeName = (fileName == null || fileName.isEmpty()) ? "sonora_track.m4a" : fileName;
+                String safeName = sanitizeFileName(fileName);
                 String safeFolder = sanitizeFolder(folderName);
                 String subPath = safeFolder.isEmpty() ? ("Sonora/" + safeName) : ("Sonora/" + safeFolder + "/" + safeName);
 
@@ -245,19 +254,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void updateMediaNotification(String title, String artist, boolean playing) {
-        try {
-            Intent svc = new Intent(this, SonoraMediaService.class);
-            svc.setAction(SonoraMediaService.ACTION_UPDATE);
-            svc.putExtra("title", title);
-            svc.putExtra("artist", artist);
-            svc.putExtra("playing", playing);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ContextCompat.startForegroundService(this, svc);
-            } else {
-                startService(svc);
-            }
-        } catch (Exception ignored) {
-        }
+        Intent svc = new Intent(this, SonoraMediaService.class);
+        svc.setAction(SonoraMediaService.ACTION_UPDATE);
+        svc.putExtra("title", title);
+        svc.putExtra("artist", artist);
+        svc.putExtra("playing", playing);
+        sendServiceIntent(svc);
     }
 
     @Override
@@ -324,7 +326,7 @@ public class MainActivity extends BridgeActivity {
                     if (intent == null) return;
                     boolean playing = intent.getBooleanExtra("playing", false);
                     boolean buffering = intent.getBooleanExtra("buffering", false);
-                    isMusicPlaying = playing || buffering;
+                    setMusicPlayingState(playing || buffering);
                     try {
                         JSONObject obj = new JSONObject();
                         obj.put("playing", playing);
@@ -360,7 +362,7 @@ public class MainActivity extends BridgeActivity {
                 public void onReceive(Context context, Intent intent) {
                     String cmd = intent != null ? intent.getStringExtra("cmd") : null;
                     if (cmd == null || cmd.isEmpty()) return;
-                    final String js = "window.dispatchEvent(new CustomEvent('sonora-media', { detail: '" + cmd + "' }))";
+                    final String js = "window.dispatchEvent(new CustomEvent('sonora-media', { detail: " + JSONObject.quote(cmd) + " }))";
                     runOnUiThread(() -> {
                         try {
                             WebView wv = getBridge() != null ? getBridge().getWebView() : null;
@@ -430,6 +432,10 @@ public class MainActivity extends BridgeActivity {
                 webView.setBackgroundColor(bgColor);
                 webView.setHorizontalScrollBarEnabled(false);
                 webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+                }
                 webView.addJavascriptInterface(new SonoraBridge(), "SonoraAndroid");
                 WebSettings settings = webView.getSettings();
                 settings.setMediaPlaybackRequiresUserGesture(false);
@@ -496,6 +502,20 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        try {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            if (webView != null) {
+                webView.onResume();
+                webView.resumeTimers();
+                webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('sonora-app-resume'))", null);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
     public void onPause() {
         super.onPause();
         // Capacitor/BridgeActivity pauses WebView & JS timers in onPause(), which kills audio & YouTube IFrame playback!
@@ -534,113 +554,6 @@ public class MainActivity extends BridgeActivity {
         if (rootView != null) {
             ViewCompat.requestApplyInsets(rootView);
         }
-        try {
-            audioStateReceiver = new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    if (intent == null) return;
-                    boolean playing = intent.getBooleanExtra("playing", false);
-                    boolean buffering = intent.getBooleanExtra("buffering", false);
-                    isMusicPlaying = playing || buffering;
-                    try {
-                        JSONObject obj = new JSONObject();
-                        obj.put("playing", playing);
-                        obj.put("buffering", buffering);
-                        obj.put("ended", intent.getBooleanExtra("ended", false));
-                        obj.put("error", intent.getBooleanExtra("error", false));
-                        obj.put("time", intent.getDoubleExtra("time", 0.0));
-                        obj.put("duration", intent.getDoubleExtra("duration", 0.0));
-                        final String js = "window.dispatchEvent(new CustomEvent('sonora-native-audio', { detail: " + obj.toString() + " }))";
-                        runOnUiThread(() -> {
-                            try {
-                                WebView wv = getBridge() != null ? getBridge().getWebView() : null;
-                                if (wv != null) wv.evaluateJavascript(js, null);
-                            } catch (Exception ignored) {
-                            }
-                        });
-                    } catch (Exception ignored) {
-                    }
-                }
-            };
-            IntentFilter stFilter = new IntentFilter(SonoraMediaService.BROADCAST_AUDIO_STATE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(audioStateReceiver, stFilter, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(audioStateReceiver, stFilter);
-            }
-        } catch (Exception ignored) {
-        }
-
-        try {
-            mediaCmdReceiver = new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    String cmd = intent != null ? intent.getStringExtra("cmd") : null;
-                    if (cmd == null || cmd.isEmpty()) return;
-                    final String js = "window.dispatchEvent(new CustomEvent('sonora-media', { detail: '" + cmd + "' }))";
-                    runOnUiThread(() -> {
-                        try {
-                            WebView wv = getBridge() != null ? getBridge().getWebView() : null;
-                            if (wv != null) wv.evaluateJavascript(js, null);
-                        } catch (Exception ignored) {
-                        }
-                    });
-                }
-            };
-            IntentFilter mediaFilter = new IntentFilter(SonoraMediaService.BROADCAST_MEDIA_CMD);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(mediaCmdReceiver, mediaFilter, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(mediaCmdReceiver, mediaFilter);
-            }
-        } catch (Exception ignored) {
-        }
-
-        try {
-            downloadReceiver = new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
-                    long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
-                    if (id == -1L) return;
-                    String[] meta;
-                    synchronized (activeDownloads) {
-                        meta = activeDownloads.remove(id);
-                    }
-                    if (meta == null) return;
-                    DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-                    if (dm == null) return;
-                    Cursor c = null;
-                    try {
-                        c = dm.query(new DownloadManager.Query().setFilterById(id));
-                        if (c != null && c.moveToFirst()) {
-                            int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                            long bytes = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
-                            int reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
-                            if (status == DownloadManager.STATUS_SUCCESSFUL && bytes > 0) {
-                                emitDownloadStatus(meta[0], meta[1], meta[2], "completed", bytes, "");
-                            } else {
-                                emitDownloadStatus(meta[0], meta[1], meta[2], "failed", bytes, downloadReasonText(reason));
-                            }
-                        } else {
-                            emitDownloadStatus(meta[0], meta[1], meta[2], "failed", 0, "Download cancelled or removed");
-                        }
-                    } catch (Exception e) {
-                        emitDownloadStatus(meta[0], meta[1], meta[2], "failed", 0, e.getMessage());
-                    } finally {
-                        if (c != null) c.close();
-                    }
-                }
-            };
-            IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                registerReceiver(downloadReceiver, filter);
-            }
-        } catch (Exception ignored) {
-        }
-
         try {
             WebView webView = getBridge().getWebView();
             if (webView != null) {

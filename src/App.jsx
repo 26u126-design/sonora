@@ -15,6 +15,12 @@ import { CameraIsland } from './components/CameraIsland.jsx';
 import { NowPlayingModal } from './components/NowPlayingModal.jsx';
 import { SleepTimerModal } from './components/SleepTimerModal.jsx';
 
+function safeSetStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch { /* storage full or unavailable */ }
+}
+
 export default function App() {
   const [activeView, setActiveView] = useState('discover');
   const [charts, setCharts] = useState([]);
@@ -112,11 +118,13 @@ export default function App() {
   const playPrevRef = React.useRef(() => {});
   const handleStreamErrorRef = React.useRef(() => {});
 
+  const consecutiveErrorsRef = React.useRef(0);
+
   const audio = useAudio({
     onEnded: () => playNextRef.current?.(),
     onPrev: () => playPrevRef.current?.(),
     onNext: () => playNextRef.current?.(),
-    onError: () => handleStreamErrorRef.current?.(),
+    onError: (code) => handleStreamErrorRef.current?.(code),
   });
 
   const discoverLoadedRef = React.useRef(false);
@@ -133,21 +141,21 @@ export default function App() {
         if ((d.recentlyTrending || []).length > 0) setQueue(d.recentlyTrending);
       })
       .catch(() => {
-        notify('Unable to reach Sonora backend on port 4170.');
+        notify('Unable to load Discover feed — check your internet connection.');
       });
   }, [notify]);
 
   // Persist liked songs, play history, and search history locally
   useEffect(() => {
-    localStorage.setItem('sonora_likes', JSON.stringify(likedTracks));
+    safeSetStorage('sonora_likes', likedTracks);
   }, [likedTracks]);
 
   useEffect(() => {
-    localStorage.setItem('sonora_downloads', JSON.stringify(downloadedTracks));
+    safeSetStorage('sonora_downloads', downloadedTracks);
   }, [downloadedTracks]);
 
   useEffect(() => {
-    localStorage.setItem('sonora_downloaded_playlists', JSON.stringify(downloadedPlaylists));
+    safeSetStorage('sonora_downloaded_playlists', downloadedPlaylists);
   }, [downloadedPlaylists]);
 
   // Receive real Android DownloadManager completion / failure events
@@ -184,13 +192,20 @@ export default function App() {
     try {
       const raw = window.SonoraAndroid.listDownloadedFiles();
       const files = JSON.parse(raw || '[]');
+      const byKey = new Map();
       const byName = new Map();
       for (const f of files) {
-        if (f?.fileName) byName.set(String(f.fileName).toLowerCase(), f);
+        if (!f?.fileName) continue;
+        const nameKey = String(f.fileName).toLowerCase();
+        const folderKey = String(f.folderName || '').toLowerCase();
+        byKey.set(`${folderKey}/${nameKey}`, f);
+        if (!byName.has(nameKey)) byName.set(nameKey, f);
       }
       setDownloadedTracks((prev) => prev.map((item) => {
         if (item.status === 'downloading') return item;
-        const found = byName.get(String(item.fileName || '').toLowerCase());
+        const nameKey = String(item.fileName || '').toLowerCase();
+        const folderKey = String(item.folderName || '').toLowerCase();
+        const found = byKey.get(`${folderKey}/${nameKey}`) || byName.get(nameKey);
         if (found) {
           return { ...item, status: 'completed', bytes: found.bytes || item.bytes || 0, folderName: found.folderName || item.folderName || '', reason: '' };
         }
@@ -204,19 +219,19 @@ export default function App() {
   }, [verifyDownloadedFiles]);
 
   useEffect(() => {
-    localStorage.setItem('sonora_play_history', JSON.stringify(playHistory));
+    safeSetStorage('sonora_play_history', playHistory);
   }, [playHistory]);
 
   useEffect(() => {
-    localStorage.setItem('sonora_search_history', JSON.stringify(searchHistory));
+    safeSetStorage('sonora_search_history', searchHistory);
   }, [searchHistory]);
 
   useEffect(() => {
-    localStorage.setItem('sonora_playlists', JSON.stringify(playlists));
+    safeSetStorage('sonora_playlists', playlists);
   }, [playlists]);
 
   useEffect(() => {
-    localStorage.setItem('sonora_subscribed_channels', JSON.stringify(subscribedChannels));
+    safeSetStorage('sonora_subscribed_channels', subscribedChannels);
   }, [subscribedChannels]);
 
   const createPlaylist = useCallback((name) => {
@@ -468,6 +483,7 @@ export default function App() {
     if (opts.disableShuffle) {
       setShuffle(false);
     }
+    consecutiveErrorsRef.current = 0;
     setCurrentTrack(track);
     if (!opts.skipHistoryRecord) {
       recordPlayHistory(track);
@@ -521,7 +537,7 @@ export default function App() {
         } else {
           await audio.loadAndPlay(resolved.url, track);
           if (resolved.smartReplaced) {
-            notify(`Fallback: playing from ${resolved.resolvedBy.toUpperCase()} (${resolved.quality})`);
+            notify(`Fallback: playing from ${(resolved.resolvedBy || 'alt').toUpperCase()} (${resolved.quality})`);
           }
         }
       } else {
@@ -549,6 +565,12 @@ export default function App() {
       } else {
         notify('YouTube playback failed — try again.');
       }
+      return;
+    }
+    consecutiveErrorsRef.current += 1;
+    if (consecutiveErrorsRef.current >= 3) {
+      consecutiveErrorsRef.current = 0;
+      notify('Multiple tracks failed to play — check your connection.');
       return;
     }
     notify('Stream unavailable — skipping to next track.');
@@ -753,17 +775,19 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Persistent off-screen YouTube IFrame JS player host (real 320x180 viewport so mobile Chromium decodes podcasts properly) */}
+      {/* Persistent in-viewport YouTube IFrame JS player host (1x1 low-opacity prevents Chromium/WebView off-screen decoder freeze) */}
       <div
         aria-hidden="true"
         style={{
           position: 'fixed',
-          top: -9999,
-          left: -9999,
-          width: 320,
-          height: 180,
+          bottom: 0,
+          right: 0,
+          width: 1,
+          height: 1,
+          opacity: 0.001,
           pointerEvents: 'none',
           overflow: 'hidden',
+          zIndex: -1,
         }}
       >
         <div id="sonora-yt-host" />

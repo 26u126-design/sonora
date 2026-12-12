@@ -26,7 +26,7 @@ export function Sidebar({ activeView, onNavigate, updatesCount }) {
           const Icon = item.icon;
           const active =
             activeView === item.id ||
-            (activeView === 'chart' && item.id === 'discover') ||
+            ((activeView === 'chart' || activeView === 'recent') && item.id === 'discover') ||
             (activeView === 'playlist' && item.id === 'library');
           return (
             <button
