@@ -1,7 +1,10 @@
 import { Capacitor } from '@capacitor/core';
 import { NativeSonoraAPI } from '../engine/nativeClient.js';
 
-const IS_NATIVE = Capacitor.isNativePlatform() || window.location.protocol === 'file:';
+const IS_NATIVE =
+  Capacitor.isNativePlatform() ||
+  window.location.protocol === 'file:' ||
+  /\.github\.io$/i.test(window.location.hostname);
 
 async function apiGet(path) {
   const res = await fetch(path);
