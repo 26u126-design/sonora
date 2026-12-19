@@ -21,8 +21,10 @@ function safeSetStorage(key, value) {
   } catch { /* storage full or unavailable */ }
 }
 
+const IS_LITE = import.meta.env.VITE_LITE_MODE === 'true';
+
 export default function App() {
-  const [activeView, setActiveView] = useState('discover');
+  const [activeView, setActiveView] = useState(IS_LITE ? 'search' : 'discover');
   const [charts, setCharts] = useState([]);
   const [trending, setTrending] = useState([]);
   const [selectedChart, setSelectedChart] = useState(null);
@@ -129,8 +131,9 @@ export default function App() {
 
   const discoverLoadedRef = React.useRef(false);
 
-  // Initial Discover & Plugin Hub bootstrap (guarded against StrictMode double-fetch)
+  // Initial Discover & Plugin Hub bootstrap (skipped in Lite mode for instant clean Search opening)
   useEffect(() => {
+    if (IS_LITE) return;
     if (discoverLoadedRef.current) return;
     discoverLoadedRef.current = true;
     SonoraAPI.discover()
@@ -834,12 +837,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Left Floating Navigation Rail */}
-      <Sidebar
-        activeView={activeView}
-        onNavigate={setActiveView}
-        updatesCount={pluginsState?.updatesCount || 0}
-      />
+      {/* Left Floating Navigation Rail (hidden in Lite search-only build) */}
+      {!IS_LITE && (
+        <Sidebar
+          activeView={activeView}
+          onNavigate={setActiveView}
+          updatesCount={pluginsState?.updatesCount || 0}
+        />
+      )}
 
       {/* Main Content */}
       <main className="main-content">
@@ -866,6 +871,7 @@ export default function App() {
 
         {activeView === 'search' && (
           <SearchView
+            liteMode={IS_LITE}
             currentTrack={currentTrack}
             isPlaying={audio.isPlaying}
             likedIds={likedIds}

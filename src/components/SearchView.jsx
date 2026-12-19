@@ -13,6 +13,7 @@ const SOURCES = [
 const QUICK_PICKS = ['Blinding Lights', 'Anirudh', 'Nikhil Kamath WTF', 'Doomsday teaser', 'Arijit Singh', 'Lo-Fi Chill'];
 
 export function SearchView({
+  liteMode = false,
   currentTrack,
   isPlaying,
   likedIds,
@@ -98,7 +99,7 @@ export function SearchView({
       <header className="page-header">
         <div>
           <h1 className="page-title">Search</h1>
-          <p className="page-subtitle">JioSaavn, YouTube Music &amp; YouTube</p>
+          <p className="page-subtitle">{liteMode ? 'Simple, clean search' : 'JioSaavn, YouTube Music & YouTube'}</p>
         </div>
       </header>
 
@@ -215,7 +216,7 @@ export function SearchView({
         </div>
       )}
 
-      {!results.length && !playlistResults.length && !channelResults.length && !loading && (
+      {!liteMode && !results.length && !playlistResults.length && !channelResults.length && !loading && (
         <div>
           <div className="section-title" style={{ marginBottom: 12, fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
             Quick picks
