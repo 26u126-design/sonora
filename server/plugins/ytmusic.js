@@ -79,7 +79,7 @@ export const ytmusicPlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
           query,
           params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV',
         }),
@@ -98,7 +98,7 @@ export const ytmusicPlugin = {
         method: 'POST',
         headers: INNERTUBE_HEADERS,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
           input: query,
         }),
       });
@@ -123,7 +123,7 @@ export const ytmusicPlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
           query,
           params: 'EgWKAQIgAWoMEAMQBBAJEAoQBRAV',
         }),
@@ -169,7 +169,7 @@ export const ytmusicPlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
           browseId: cleanId,
         }),
       });
@@ -291,7 +291,7 @@ export const ytmusicPlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
           browseId: cleanId,
         }),
       });
@@ -371,7 +371,7 @@ export const ytmusicPlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
           query: 'music',
           params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV',
         }),

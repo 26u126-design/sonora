@@ -1,6 +1,6 @@
 {
   "repository": "sonora-official",
-  "updatedAt": "2026-12-12T00:00:00.000Z",
+  "updatedAt": "2026-12-31T00:00:00.000Z",
   "plugins": {
     "jiosaavn": {
       "latestVersion": "2.4.2",
@@ -8,13 +8,13 @@
       "mirrors": ["https://www.jiosaavn.com/api.php", "https://saavn.dev/api"]
     },
     "ytmusic": {
-      "latestVersion": "3.0.0",
-      "releaseNotes": "Upgraded to direct YouTube Music Innertube (no third-party Piped mirrors needed).",
+      "latestVersion": "3.1.0",
+      "releaseNotes": "Updated WEB_REMIX Innertube client to 1.20260206.01.00 (grounded in YouTube.js v18.3.0).",
       "mirrors": ["https://music.youtube.com/youtubei/v1/search"]
     },
     "youtube": {
-      "latestVersion": "3.0.0",
-      "releaseNotes": "Upgraded to direct YouTube Innertube video search (no broken Invidious mirrors).",
+      "latestVersion": "3.1.0",
+      "releaseNotes": "Updated WEB Innertube client to 2.20260708.00.00 (grounded in yt-dlp 2026.12.12), added explicit iframe referrerpolicy & youtube-nocookie.com fallback for Error 153.",
       "mirrors": ["https://www.youtube.com/youtubei/v1/search"]
     },
     "lrclib": {

@@ -208,7 +208,7 @@ export const youtubePlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
           query: query.trim(),
         }),
       });
@@ -230,7 +230,7 @@ export const youtubePlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
           query: query.trim(),
           params: 'EgIQAw==',
         }),
@@ -292,7 +292,7 @@ export const youtubePlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
           query: query.trim(),
           params: 'EgIQAg==',
         }),
@@ -349,7 +349,7 @@ export const youtubePlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
           url,
         }),
       });
@@ -372,7 +372,7 @@ export const youtubePlugin = {
       const t = setTimeout(() => ctrl.abort(), 9000);
       try {
         const body = {
-          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
         };
         if (continuation) {
           body.continuation = continuation;
@@ -578,7 +578,7 @@ export const youtubePlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
           continuation,
         }),
       });
@@ -618,7 +618,7 @@ export const youtubePlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
           browseId: `VL${cleanId}`,
         }),
       });
@@ -719,7 +719,7 @@ export const youtubePlugin = {
         headers: INNERTUBE_HEADERS,
         signal: ctrl.signal,
         body: JSON.stringify({
-          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
           query: 'music',
         }),
       });

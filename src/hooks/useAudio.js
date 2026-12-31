@@ -31,6 +31,8 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
   const volumeRef = useRef(0.9);
   const currentTimeRef = useRef(0);
   const pendingYtRef = useRef(null);
+  const ytHostRef = useRef('https://www.youtube.com');
+  const ytRetriedHostRef = useRef(false);
   const isNativeAudioAvailable = useCallback(
     () => typeof window !== 'undefined' && typeof window.SonoraAndroid?.nativePlay === 'function',
     []
@@ -282,10 +284,21 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
     };
   }, [stopYtPolling]);
 
-  const ensureYtPlayer = useCallback(async (videoId) => {
+  const ensureYtPlayer = useCallback(async (videoId, hostOverride = null) => {
     const YT = await loadYouTubeIframeApi();
-    if (ytPlayerRef.current && typeof ytPlayerRef.current.loadVideoById === 'function') {
+    const targetHost = hostOverride || ytHostRef.current;
+    if (ytPlayerRef.current && !hostOverride && typeof ytPlayerRef.current.loadVideoById === 'function') {
       return { player: ytPlayerRef.current, created: false };
+    }
+    if (hostOverride && ytPlayerRef.current) {
+      try { ytPlayerRef.current.destroy?.(); } catch { /* ignore */ }
+      ytPlayerRef.current = null;
+      if (!document.getElementById('sonora-yt-host')) {
+        const div = document.createElement('div');
+        div.id = 'sonora-yt-host';
+        const wrap = document.querySelector('[data-sonora-yt-wrap]');
+        if (wrap) wrap.appendChild(div);
+      }
     }
     const isLocalOrigin =
       typeof window === 'undefined' ||
@@ -316,6 +329,7 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
       const p = new YT.Player('sonora-yt-host', {
         height: '180',
         width: '320',
+        host: targetHost,
         videoId,
         playerVars,
         events: {
@@ -340,6 +354,7 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
             if (modeRef.current !== 'yt') return;
             const st = ev.data;
             if (st === YT.PlayerState.PLAYING) {
+              ytRetriedHostRef.current = false;
               userPausedRef.current = false;
               setIsPlaying(true);
               setIsBuffering(false);
@@ -365,6 +380,18 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
           },
           onError: (ev) => {
             if (modeRef.current !== 'yt') return;
+            const code = Number(ev?.data);
+            // Automatically retry once on the alternate YouTube embed host for Error 153 / 150 / 101
+            if ((code === 153 || code === 150 || code === 101) && !ytRetriedHostRef.current && videoId) {
+              ytRetriedHostRef.current = true;
+              const altHost = targetHost.includes('nocookie')
+                ? 'https://www.youtube.com'
+                : 'https://www.youtube-nocookie.com';
+              ytHostRef.current = altHost;
+              pendingYtRef.current = videoId;
+              ensureYtPlayer(videoId, altHost).catch(() => {});
+              return;
+            }
             setIsBuffering(false);
             setIsPlaying(false);
             stopYtPolling();

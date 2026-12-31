@@ -780,6 +780,7 @@ export default function App() {
     <div className="app-shell">
       {/* Persistent in-viewport YouTube IFrame JS player host (1x1 low-opacity prevents Chromium/WebView off-screen decoder freeze) */}
       <div
+        data-sonora-yt-wrap="true"
         aria-hidden="true"
         style={{
           position: 'fixed',

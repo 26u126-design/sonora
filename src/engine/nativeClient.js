@@ -41,8 +41,8 @@ const DEFAULT_REGISTRY = {
       name: 'YouTube Music',
       author: 'Sonora Core',
       description: 'Direct YouTube Music Innertube catalog, song search, suggestions, and HD stream matching.',
-      version: '3.0.0',
-      previousVersion: '2.1.1',
+      version: '3.1.0',
+      previousVersion: '3.0.0',
       enabled: true,
       priority: 2,
       accent: '#f43f5e',
@@ -60,8 +60,8 @@ const DEFAULT_REGISTRY = {
       name: 'YouTube',
       author: 'Sonora Core',
       description: 'Direct YouTube Innertube video & music search with real thumbnails and HD audio matching.',
-      version: '3.0.0',
-      previousVersion: '2.0.3',
+      version: '3.1.0',
+      previousVersion: '3.0.0',
       enabled: true,
       priority: 3,
       accent: '#f97316',
@@ -350,7 +350,7 @@ async function searchSaavn(query, limit = 16) {
 
 async function searchYtmInnertube(query, limit = 12) {
   const data = await httpPostJson('https://music.youtube.com/youtubei/v1/search', {
-    context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+    context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
     query,
     params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV',
   });
@@ -398,7 +398,7 @@ async function searchYtmInnertube(query, limit = 12) {
 
 async function searchYtWebInnertube(query, limit = 15) {
   const data = await httpPostJson('https://www.youtube.com/youtubei/v1/search', {
-    context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+    context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
     query: query.trim(),
   }, 12000);
   const sections = data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
@@ -589,7 +589,7 @@ export const NativeSonoraAPI = {
     const clean = String(q || '').trim();
     if (!clean) return { playlists: [] };
     const data = await httpPostJson('https://www.youtube.com/youtubei/v1/search', {
-      context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+      context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
       query: clean,
       params: 'EgIQAw==',
     });
@@ -651,7 +651,7 @@ export const NativeSonoraAPI = {
     }
     if (source === 'ytmusic') {
       const data = await httpPostJson('https://music.youtube.com/youtubei/v1/browse', {
-        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
         browseId: String(playlistId || '').trim(),
       }, 9000);
       const hdr =
@@ -694,7 +694,7 @@ export const NativeSonoraAPI = {
       return { id: String(playlistId || '').trim(), title, source: 'ytmusic', artwork: artwork || tracks[0]?.artwork || '', tracks };
     }
     const data = await httpPostJson('https://www.youtube.com/youtubei/v1/browse', {
-      context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+      context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
       browseId: `VL${cleanId}`,
     });
     const title = data?.metadata?.playlistMetadataRenderer?.title || data?.header?.pageHeaderRenderer?.pageTitle || 'YouTube Playlist';
@@ -758,7 +758,7 @@ export const NativeSonoraAPI = {
     if (!clean) return { channels: [] };
     const fetchYt = async () => {
       const data = await httpPostJson('https://www.youtube.com/youtubei/v1/search', {
-        context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+        context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
         query: clean,
         params: 'EgIQAg==',
       });
@@ -788,7 +788,7 @@ export const NativeSonoraAPI = {
     };
     const fetchYtm = async () => {
       const data = await httpPostJson('https://music.youtube.com/youtubei/v1/search', {
-        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
         query: clean,
         params: 'EgWKAQIgAWoMEAMQBBAJEAoQBRAV',
       });
@@ -846,7 +846,7 @@ export const NativeSonoraAPI = {
     if (chMatch) return chMatch[1];
     try {
       const data = await httpPostJson('https://www.youtube.com/youtubei/v1/navigation/resolve_url', {
-        context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+        context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
         url,
       }, 8000);
       return data?.endpoint?.browseEndpoint?.browseId || null;
@@ -935,7 +935,7 @@ export const NativeSonoraAPI = {
     if (source === 'ytmusic') {
       const cleanId = String(channelIdOrHandle || '').trim();
       const data = await httpPostJson('https://music.youtube.com/youtubei/v1/browse', {
-        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } },
+        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } },
         browseId: cleanId,
       }, 9000);
       const h = data?.header?.musicImmersiveHeaderRenderer || data?.header?.musicVisualHeaderRenderer || {};
@@ -1035,7 +1035,7 @@ export const NativeSonoraAPI = {
     if (!chId) throw new Error('Could not find that YouTube channel.');
     const fetchBrowse = (browseId, params, continuation) => {
       const body = {
-        context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+        context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
       };
       if (continuation) {
         body.continuation = continuation;
@@ -1190,7 +1190,7 @@ export const NativeSonoraAPI = {
   async getChannelMore({ continuation, type = 'videos', channelTitle = 'YouTube', channelId = '' }) {
     if (!continuation) return { items: [], continuation: null };
     const data = await httpPostJson('https://www.youtube.com/youtubei/v1/browse', {
-      context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+      context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } },
       continuation,
     }, 9000);
     const contItems = (data?.onResponseReceivedActions || []).flatMap(
@@ -1369,8 +1369,8 @@ export const NativeSonoraAPI = {
         try {
           if (p.id === 'jiosaavn') await httpGetJson('https://www.jiosaavn.com/api.php?__call=autocomplete.get&_format=json&_marker=0&query=test', 5000);
           else if (p.id === 'lrclib') await httpGetJson('https://lrclib.net/api/search?q=believer', 5000);
-          else if (p.id === 'ytmusic') await httpPostJson('https://music.youtube.com/youtubei/v1/search', { context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'IN' } }, query: 'music', params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV' }, 5000);
-          else if (p.id === 'youtube') await httpPostJson('https://www.youtube.com/youtubei/v1/search', { context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } }, query: 'music' }, 5000);
+          else if (p.id === 'ytmusic') await httpPostJson('https://music.youtube.com/youtubei/v1/search', { context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260206.01.00', hl: 'en', gl: 'IN' } }, query: 'music', params: 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV' }, 5000);
+          else if (p.id === 'youtube') await httpPostJson('https://www.youtube.com/youtubei/v1/search', { context: { client: { clientName: 'WEB', clientVersion: '2.20260708.00.00', hl: 'en', gl: 'IN' } }, query: 'music' }, 5000);
           p.status = 'online';
           p.latencyMs = Date.now() - start;
         } catch {
