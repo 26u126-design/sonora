@@ -2,8 +2,16 @@
 
 Open-source, standalone multi-source music & video player (**MIT licensed**), inspired by [BloomeeTunes](https://github.com/HemantKArya/BloomeeTunes)'s modular plugin-first architecture with a matte-dark UI.
 
-- **Live Web App:** https://26u126-design.github.io/sonora/
-- **Releases (Android, Windows, Linux, macOS, iOS):** https://github.com/26u126-design/sonora/releases
+## Download & Run
+
+| Target | Link | Notes |
+| --- | --- | --- |
+| **Android APK (Full)** | **[Download `Sonora-v1.0.0-android-debug.apk`](https://github.com/26u126-design/sonora/releases/latest/download/Sonora-v1.0.0-android-debug.apk)** | Standalone app (Discover, Charts, Search, Offline Downloads, Live Capsule Pill) |
+| **Android APK (Lite)** | **[Download `Sonora-Lite-v1.0.0-android-debug.apk`](https://github.com/26u126-design/sonora/releases/latest/download/Sonora-Lite-v1.0.0-android-debug.apk)** | Clean search-only build (`VITE_LITE_MODE=true`) |
+| **All Releases** | **[GitHub Releases (`v1.0.1`)](https://github.com/26u126-design/sonora/releases/latest)** | Direct APK downloads & release notes |
+| **Live Web App** | **[https://26u126-design.github.io/sonora/](https://26u126-design.github.io/sonora/)** | Static web UI — connect a local/hosted `node server/index.js` in **Plugins** for browser CORS |
+
+> **Installing on Android:** Tap either APK link above on your phone, open the downloaded `.apk`, and allow **Install unknown apps** if prompted. No backend server is required on Android.
 
 ---
 
@@ -24,7 +32,7 @@ Open-source, standalone multi-source music & video player (**MIT licensed**), in
   - Real `DownloadManager` completion/failure verification (`FILE` / `DL...` / `FAIL` badges with MB size and Retry)
   - **Download as Playlist** saves tracks into `Downloads/Sonora/<PlaylistName>/` and tracks `X/Y downloaded`
   - Separates **Saved** (hearted streaming songs) from **Downloaded** (verified offline files on device)
-  - Multi-source **Channels** / **Subscriptions**, **Playlists**, **Recently Played**, and **Sleep Timer**
+  - Multi-source **Channels** / **Subscriptions**, **Playlists**, **100-item Recently Played** (move-to-top on replay + last-played date/time), **Original Video / Song links**, smooth pointer-draggable **Volume Bar**, and **Sleep Timer**
 
 ---
 
@@ -32,14 +40,15 @@ Open-source, standalone multi-source music & video player (**MIT licensed**), in
 
 | Platform | Build Output | Notes |
 | --- | --- | --- |
-| **Android** | `Sonora-android-debug.apk` | Standalone APK with `CapacitorHttp`, `SonoraMediaService`, `SonoraWebView`, and Live Pill |
-| **Windows** | `Sonora-v1.0.0-win-*.exe` | Electron desktop build (`nsis` + `portable`) |
-| **Linux** | `Sonora-v1.0.0-linux-*.AppImage` / `.deb` | Electron desktop build |
-| **macOS** | `Sonora-v1.0.0-mac-*.dmg` / `.zip` | Electron desktop build |
-| **iOS** | `Sonora-ios-unsigned.ipa` | Unsigned Capacitor iOS build (sideload via AltStore / Sideloadly / TrollStore) |
-| **Web** | [GitHub Pages](https://26u126-design.github.io/sonora/) | Auto-deployed on push to `main` |
+| **Android (Full)** | [`Sonora-v1.0.0-android-debug.apk`](https://github.com/26u126-design/sonora/releases/latest/download/Sonora-v1.0.0-android-debug.apk) | Standalone APK with `CapacitorHttp`, `SonoraMediaService`, `SonoraWebView`, and Live Pill |
+| **Android (Lite)** | [`Sonora-Lite-v1.0.0-android-debug.apk`](https://github.com/26u126-design/sonora/releases/latest/download/Sonora-Lite-v1.0.0-android-debug.apk) | Search-only APK (`VITE_LITE_MODE=true`) |
+| **Windows / Linux / macOS / iOS** | [Release Workflow](.github/workflows/release.yml) | Built via GitHub Actions (`release.yml`) |
+| **Web** | [GitHub Pages](https://26u126-design.github.io/sonora/) | Auto-deployed on push to `main` via [`.github/workflows/pages.yml`](.github/workflows/pages.yml) |
 
-All release binaries are automatically built and published by [`.github/workflows/release.yml`](.github/workflows/release.yml) when a `v*` tag is pushed (or run manually via **Actions → Build Sonora Cross-Platform Releases → Run workflow**).
+### Documentation & Project Files
+- [Session & Architecture Summary](SESSION_SUMMARY.md)
+- [YouTube Plugin Update Summary (`v3.1.0`)](YOUTUBE_PLUGIN_UPDATE_SUMMARY.md)
+- [Contributors](CONTRIBUTORS.md) • [MIT License](LICENSE)
 
 ---
 
