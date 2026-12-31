@@ -121,6 +121,7 @@ export default function App() {
   const handleStreamErrorRef = React.useRef(() => {});
 
   const consecutiveErrorsRef = React.useRef(0);
+  const playSeqRef = React.useRef(0);
 
   const audio = useAudio({
     onEnded: () => playNextRef.current?.(),
@@ -388,7 +389,7 @@ export default function App() {
     if (!track?.id) return;
     setPlayHistory((prev) => {
       const filtered = prev.filter((t) => t.id !== track.id);
-      return [{ ...track, playedAt: new Date().toISOString() }, ...filtered].slice(0, 50);
+      return [{ ...track, playedAt: new Date().toISOString() }, ...filtered].slice(0, 100);
     });
   }, []);
 
@@ -479,6 +480,7 @@ export default function App() {
 
   const playTrack = useCallback(async (track, newQueue = null, skipSources = [], opts = {}) => {
     if (!track) return;
+    const playId = ++playSeqRef.current;
     if (Array.isArray(newQueue) && newQueue.length > 0) {
       // Snapshot exact list order so reordering playHistory never shifts what plays Next
       setQueue([...newQueue]);
@@ -533,6 +535,7 @@ export default function App() {
 
     try {
       const resolved = await SonoraAPI.resolveStream(track, { skipSources });
+      if (playId !== playSeqRef.current) return;
       if (resolved?.ok && resolved.url) {
         setResolvedInfo(resolved);
         if (resolved.mode === 'yt-embed' && resolved.videoId) {
@@ -547,6 +550,7 @@ export default function App() {
         notify(resolved?.error || 'Could not resolve playable audio.');
       }
     } catch (err) {
+      if (playId !== playSeqRef.current) return;
       notify(err.message);
     }
   }, [audio, notify, recordPlayHistory, downloadedTracks]);

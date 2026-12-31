@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
-import { Play, Pause, Heart, Moon, RefreshCw, ChevronLeft, ChevronRight, Plus, Download, CheckCircle2 } from 'lucide-react';
-import { formatTime, sourceColor, sourceShort } from '../api/client.js';
+import { Play, Pause, Heart, Moon, RefreshCw, ChevronLeft, ChevronRight, Plus, Download, CheckCircle2, ExternalLink } from 'lucide-react';
+import { formatTime, formatPlayedAt, getTrackSourceUrl, sourceColor, sourceShort } from '../api/client.js';
 import { SonoraLogo } from './SonoraLogo.jsx';
 
 export function DiscoverView({
@@ -149,11 +149,13 @@ export function DiscoverView({
               const active = currentTrack?.id === track.id;
               const liked = likedIds.has(track.id);
               const isDownloaded = downloadedIds.has(track.id);
+              const playedAt = formatPlayedAt(track.playedAt);
+              const sourceUrl = getTrackSourceUrl(track);
               return (
                 <div
                   key={`hist-${track.id}`}
                   className={`track-card ${active ? 'playing' : ''}`}
-                  onClick={() => onPlayTrack(track, playHistory, [], { disableShuffle: true, skipHistoryRecord: true })}
+                  onClick={() => onPlayTrack(track, playHistory, [], { disableShuffle: true })}
                 >
                   <div className="track-thumb-wrap">
                     {track.artwork && <img src={track.artworkSmall || track.artwork} alt={track.title} loading="lazy" />}
@@ -163,13 +165,28 @@ export function DiscoverView({
                   </div>
                   <div className="track-meta">
                     <div className="track-title" title={track.title}>{track.title}</div>
-                    <div className="track-artist" title={track.artist}>{track.artist}</div>
+                    <div className="track-artist" title={track.artist}>
+                      {track.artist}{playedAt ? ` • ${playedAt}` : ''}
+                    </div>
                   </div>
                   <span className="source-chip" style={{ color: sourceColor(track.source) }}>
                     {sourceShort(track.source)}
                   </span>
                   <div className="track-actions" onClick={(e) => e.stopPropagation()}>
                     <span className="track-duration">{formatTime(track.duration)}</span>
+                    {sourceUrl && (
+                      <a
+                        href={sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="icon-pill-btn"
+                        style={{ width: 30, height: 30, border: 'none', background: 'transparent' }}
+                        title="Open original video / song"
+                        aria-label="Open original video or song"
+                      >
+                        <ExternalLink size={14} />
+                      </a>
+                    )}
                     {onDownloadTrack && (
                       <button
                         className="icon-pill-btn"

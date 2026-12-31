@@ -1,20 +1,54 @@
 import { Capacitor } from '@capacitor/core';
 import { NativeSonoraAPI } from '../engine/nativeClient.js';
 
+const API_BASE_STORAGE_KEY = 'sonora_api_base';
+
+export function getApiBase() {
+  try {
+    const stored = localStorage.getItem(API_BASE_STORAGE_KEY);
+    if (stored && /^https?:\/\//i.test(stored.trim())) {
+      return stored.trim().replace(/\/+$/, '');
+    }
+  } catch { /* ignore */ }
+  const envBase = import.meta.env.VITE_API_BASE || '';
+  return envBase ? String(envBase).trim().replace(/\/+$/, '') : '';
+}
+
+export function setApiBase(url) {
+  try {
+    const clean = String(url || '').trim().replace(/\/+$/, '');
+    if (clean && /^https?:\/\//i.test(clean)) {
+      localStorage.setItem(API_BASE_STORAGE_KEY, clean);
+    } else {
+      localStorage.removeItem(API_BASE_STORAGE_KEY);
+    }
+  } catch { /* ignore */ }
+}
+
+const isStaticGithubHost =
+  typeof window !== 'undefined' && /\.github\.io$/i.test(window.location.hostname);
+
+export const IS_BROWSER_CORS_LIMITED =
+  !Capacitor.isNativePlatform() &&
+  typeof window !== 'undefined' &&
+  window.location.protocol !== 'file:' &&
+  isStaticGithubHost &&
+  !getApiBase();
+
 const IS_NATIVE =
   Capacitor.isNativePlatform() ||
-  window.location.protocol === 'file:' ||
-  /\.github\.io$/i.test(window.location.hostname);
+  (typeof window !== 'undefined' && window.location.protocol === 'file:') ||
+  IS_BROWSER_CORS_LIMITED;
 
 async function apiGet(path) {
-  const res = await fetch(path);
+  const res = await fetch(`${getApiBase()}${path}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
 
 async function apiPost(path, body = {}) {
-  const res = await fetch(path, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -61,6 +95,41 @@ export function formatTime(sec) {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export function formatPlayedAt(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const sameDay = (a, b) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+  if (sameDay(d, now)) return `Today, ${timeStr}`;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, yesterday)) return `Yesterday, ${timeStr}`;
+  const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+  return `${dateStr}, ${timeStr}`;
+}
+
+export function getTrackSourceUrl(track) {
+  if (!track) return '';
+  if (track.watchUrl && /^https?:\/\//i.test(track.watchUrl)) return track.watchUrl;
+  if (track.source === 'ytmusic' && track.rawId) {
+    return `https://music.youtube.com/watch?v=${encodeURIComponent(track.rawId)}`;
+  }
+  if (track.source === 'youtube' && track.rawId) {
+    return `https://www.youtube.com/watch?v=${encodeURIComponent(track.rawId)}`;
+  }
+  if (track.permaUrl && /^https?:\/\//i.test(track.permaUrl)) return track.permaUrl;
+  if (track.externalUrl && /^https?:\/\//i.test(track.externalUrl)) return track.externalUrl;
+  if (track.url && /^https?:\/\//i.test(track.url) && !/\.(m4a|mp3|aac|mp4)(\?|$)/i.test(track.url)) {
+    return track.url;
+  }
+  return '';
 }
 
 export function sourceColor(source) {

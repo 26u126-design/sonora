@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Search as SearchIcon, Play, Pause, Heart, Plus, Loader2, Clock, X, Trash2, Download, CheckCircle2 } from 'lucide-react';
-import { SonoraAPI, formatTime, sourceColor, sourceShort } from '../api/client.js';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search as SearchIcon, Play, Pause, Heart, Plus, Loader2, Clock, X, Trash2, Download, CheckCircle2, ExternalLink } from 'lucide-react';
+import { SonoraAPI, formatTime, getTrackSourceUrl, sourceColor, sourceShort } from '../api/client.js';
 
 const SOURCES = [
   { id: 'all', label: 'All' },
@@ -38,10 +38,12 @@ export function SearchView({
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const searchSeqRef = useRef(0);
 
   const runSearch = async (q = query, src = source) => {
     const clean = q.trim();
     if (!clean) return;
+    const reqId = ++searchSeqRef.current;
     onSaveSearch?.(clean);
     setLoading(true);
     setHasSearched(true);
@@ -50,22 +52,27 @@ export function SearchView({
     try {
       if (src === 'channels') {
         const data = await SonoraAPI.searchChannels(clean, 'all');
+        if (reqId !== searchSeqRef.current) return;
         setChannelResults(data.channels || []);
         setPlaylistResults([]);
         setResults([]);
       } else {
         const data = await SonoraAPI.search(clean, src);
+        if (reqId !== searchSeqRef.current) return;
         setResults(data.results || []);
         setPlaylistResults(src === 'all' ? (data.playlists || []) : []);
         setChannelResults(src === 'all' ? (data.channels || []) : []);
       }
     } catch (err) {
+      if (reqId !== searchSeqRef.current) return;
       setResults([]);
       setPlaylistResults([]);
       setChannelResults([]);
       setSearchError(err?.message || 'Search failed — please retry.');
     } finally {
-      setLoading(false);
+      if (reqId === searchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -75,9 +82,11 @@ export function SearchView({
       setSuggestions([]);
       return;
     }
+    let active = true;
     const timer = setTimeout(async () => {
       try {
         const d = await SonoraAPI.suggestions(clean);
+        if (!active) return;
         const seen = new Set([clean.toLowerCase()]);
         const deduped = [];
         for (const s of d.suggestions || []) {
@@ -88,10 +97,13 @@ export function SearchView({
         }
         setSuggestions(deduped);
       } catch {
-        setSuggestions([]);
+        if (active) setSuggestions([]);
       }
     }, 260);
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [query]);
 
   return (
@@ -312,6 +324,7 @@ export function SearchView({
             const active = currentTrack?.id === track.id;
             const liked = likedIds.has(track.id);
             const isDownloaded = downloadedIds.has(track.id);
+            const sourceUrl = getTrackSourceUrl(track);
             return (
               <div
                 key={track.id}
@@ -340,6 +353,19 @@ export function SearchView({
                 </span>
                 <div className="track-actions" onClick={(e) => e.stopPropagation()}>
                   <span className="track-duration">{formatTime(track.duration)}</span>
+                  {sourceUrl && (
+                    <a
+                      href={sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="icon-pill-btn"
+                      style={{ width: 32, height: 32, border: 'none', background: 'transparent' }}
+                      title="Open original video / song"
+                      aria-label="Open original video or song"
+                    >
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
                   <button
                     className="icon-pill-btn"
                     style={{ width: 32, height: 32, border: 'none', background: 'transparent', color: isDownloaded ? '#10b981' : undefined }}

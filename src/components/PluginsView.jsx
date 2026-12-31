@@ -1,13 +1,76 @@
 import React, { useState } from 'react';
-import { RefreshCw, ShieldCheck, Activity, ArrowUpCircle, RotateCcw, Plus, Power, Globe } from 'lucide-react';
-import { SonoraAPI } from '../api/client.js';
+import { RefreshCw, ShieldCheck, Activity, ArrowUpCircle, RotateCcw, Plus, Power, Globe, Server } from 'lucide-react';
+import { SonoraAPI, IS_BROWSER_CORS_LIMITED, getApiBase, setApiBase } from '../api/client.js';
 
 export function PluginsView({ pluginsState, onStateChange, onNotify }) {
   const [busy, setBusy] = useState(false);
   const [repoName, setRepoName] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
+  const [apiBaseInput, setApiBaseInput] = useState(() => getApiBase());
 
-  if (!pluginsState) return null;
+  const saveBackendUrl = (e) => {
+    e.preventDefault();
+    const trimmed = apiBaseInput.trim();
+    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+      onNotify('Enter a valid http:// or https:// Sonora server URL.');
+      return;
+    }
+    setApiBase(trimmed);
+    window.location.reload();
+  };
+
+  const backendBanner = (IS_BROWSER_CORS_LIMITED || getApiBase()) ? (
+    <form
+      onSubmit={saveBackendUrl}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        padding: '16px 20px',
+        borderRadius: 16,
+        background: IS_BROWSER_CORS_LIMITED ? 'rgba(244, 63, 94, 0.1)' : 'rgba(255, 255, 255, 0.04)',
+        border: `1px solid ${IS_BROWSER_CORS_LIMITED ? 'rgba(244, 63, 94, 0.35)' : 'var(--border)'}`,
+        marginBottom: 20,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Server size={18} color={IS_BROWSER_CORS_LIMITED ? '#f43f5e' : '#10b981'} />
+        <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+          {IS_BROWSER_CORS_LIMITED
+            ? 'Static Web Mode — Connect a Sonora Server or Use the Android APK'
+            : `Connected to Sonora Server: ${getApiBase()}`}
+        </div>
+      </div>
+      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+        {IS_BROWSER_CORS_LIMITED
+          ? 'Browsers block direct YouTube/JioSaavn requests on GitHub Pages via CORS. Run `node server/index.js` locally (e.g. http://localhost:4170) or enter a hosted Sonora backend URL below.'
+          : 'All search, plugin probes, and stream resolution route through your configured Sonora server.'}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <input
+          className="text-input"
+          style={{ flex: '1 1 240px' }}
+          placeholder="http://localhost:4170"
+          value={apiBaseInput}
+          onChange={(e) => setApiBaseInput(e.target.value)}
+        />
+        <button type="submit" className="btn-primary" style={{ padding: '8px 16px' }}>
+          Connect
+        </button>
+        {getApiBase() && (
+          <button
+            type="button"
+            className="btn-glass"
+            onClick={() => { setApiBase(''); setApiBaseInput(''); window.location.reload(); }}
+          >
+            Disconnect
+          </button>
+        )}
+      </div>
+    </form>
+  ) : null;
+
+  if (!pluginsState) return <div>{backendBanner}</div>;
 
   const runProbe = async () => {
     setBusy(true);
@@ -120,6 +183,8 @@ export function PluginsView({ pluginsState, onStateChange, onNotify }) {
           )}
         </div>
       </header>
+
+      {backendBanner}
 
       {/* Auto-Update Status Strip */}
       <div

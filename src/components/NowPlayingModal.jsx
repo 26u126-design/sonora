@@ -17,8 +17,9 @@ import {
   Sparkles,
   Download,
   CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
-import { formatTime, sourceColor, sourceShort } from '../api/client.js';
+import { formatTime, getTrackSourceUrl, sourceColor, sourceShort } from '../api/client.js';
 import { LyricsPanel } from './LyricsPanel.jsx';
 
 export function NowPlayingModal({
@@ -53,13 +54,40 @@ export function NowPlayingModal({
   onOpenChannel,
 }) {
   const [tab, setTab] = useState('lyrics'); // lyrics | queue
+  const [volDragging, setVolDragging] = useState(false);
 
   if (!open || !track) return null;
 
-  const handleVolClick = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = 1 - (e.clientY - rect.top) / rect.height;
+  const sourceUrl = getTrackSourceUrl(track);
+
+  const updateVolumeFromPointer = (clientY, el) => {
+    const rect = el.getBoundingClientRect();
+    if (!rect.height) return;
+    const ratio = 1 - (clientY - rect.top) / rect.height;
     onVolumeChange(Math.max(0, Math.min(1, ratio)));
+  };
+
+  const handleVolPointerDown = (e) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setVolDragging(true);
+    updateVolumeFromPointer(e.clientY, e.currentTarget);
+  };
+
+  const handleVolPointerMove = (e) => {
+    if (!volDragging && e.buttons === 0) return;
+    updateVolumeFromPointer(e.clientY, e.currentTarget);
+  };
+
+  const handleVolPointerUp = (e) => {
+    setVolDragging(false);
+    try { e.currentTarget.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
+  };
+
+  const handleVolWheel = (e) => {
+    e.preventDefault();
+    const step = e.deltaY < 0 ? 0.05 : -0.05;
+    onVolumeChange(Math.max(0, Math.min(1, volume + step)));
   };
 
   return (
@@ -115,16 +143,38 @@ export function NowPlayingModal({
             <div className="np-art-stage">
               {track.artwork && <img src={track.artwork} alt={track.title} />}
               {/* Translucent vertical volume slider directly on art */}
-              <div className="np-volume-overlay" title={`Volume ${Math.round(volume * 100)}%`}>
+              <div
+                className={`np-volume-overlay ${volDragging ? 'dragging' : ''}`}
+                title={`Volume ${Math.round(volume * 100)}%`}
+                onWheel={handleVolWheel}
+              >
+                <span className="vol-pct">{Math.round(volume * 100)}%</span>
+                <div
+                  className="vol-track-hit"
+                  onPointerDown={handleVolPointerDown}
+                  onPointerMove={handleVolPointerMove}
+                  onPointerUp={handleVolPointerUp}
+                  onPointerCancel={handleVolPointerUp}
+                  role="slider"
+                  tabIndex={0}
+                  aria-label="Volume"
+                  aria-valuenow={Math.round(volume * 100)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div className="vol-track">
+                    <div className="vol-fill" style={{ height: `${Math.round(volume * 100)}%` }}>
+                      <div className="vol-thumb" />
+                    </div>
+                  </div>
+                </div>
                 <button
+                  type="button"
                   aria-label={volume === 0 ? 'Unmute volume' : 'Mute volume'}
                   onClick={() => onVolumeChange(volume > 0 ? 0 : 0.8)}
                 >
                   {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
                 </button>
-                <div className="vol-track" onClick={handleVolClick} role="slider" aria-label="Volume" aria-valuenow={Math.round(volume * 100)} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="vol-fill" style={{ height: `${Math.round(volume * 100)}%` }} />
-                </div>
               </div>
             </div>
 
@@ -146,6 +196,18 @@ export function NowPlayingModal({
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                {sourceUrl && (
+                  <a
+                    href={sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="icon-pill-btn"
+                    aria-label="Open original video or song"
+                    title="Open original video / song"
+                  >
+                    <ExternalLink size={17} />
+                  </a>
+                )}
                 <button
                   className="icon-pill-btn"
                   aria-label="Download track"

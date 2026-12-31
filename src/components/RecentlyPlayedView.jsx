@@ -1,6 +1,6 @@
 import React from 'react';
-import { ArrowLeft, Play, Pause, Shuffle, Heart, Plus, Download, CheckCircle2, Trash2, History } from 'lucide-react';
-import { formatTime, sourceColor, sourceShort } from '../api/client.js';
+import { ArrowLeft, Play, Pause, Shuffle, Heart, Plus, Download, CheckCircle2, Trash2, History, ExternalLink } from 'lucide-react';
+import { formatTime, formatPlayedAt, getTrackSourceUrl, sourceColor, sourceShort } from '../api/client.js';
 
 export function RecentlyPlayedView({
   playHistory = [],
@@ -35,7 +35,7 @@ export function RecentlyPlayedView({
           <button
             className="btn-primary"
             disabled={!playHistory.length}
-            onClick={() => playHistory[0] && onPlayTrack(playHistory[0], playHistory, [], { disableShuffle: true, skipHistoryRecord: true })}
+            onClick={() => playHistory[0] && onPlayTrack(playHistory[0], playHistory, [], { disableShuffle: true })}
           >
             <Play size={15} fill="#fff" /> Play All
           </button>
@@ -72,14 +72,13 @@ export function RecentlyPlayedView({
             const active = currentTrack?.id === track.id;
             const liked = likedIds.has(track.id);
             const isDownloaded = downloadedIds.has(track.id);
-            const playedAt = track.playedAt
-              ? new Date(track.playedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              : '';
+            const playedAt = formatPlayedAt(track.playedAt);
+            const sourceUrl = getTrackSourceUrl(track);
             return (
               <div
                 key={`${track.id}-${track.playedAt || idx}`}
                 className={`track-card ${active ? 'playing' : ''}`}
-                onClick={() => onPlayTrack(track, playHistory, [], { disableShuffle: true, skipHistoryRecord: true })}
+                onClick={() => onPlayTrack(track, playHistory, [], { disableShuffle: true })}
               >
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', width: 22, textAlign: 'center', color: 'var(--text-muted)', flexShrink: 0 }}>
                   {idx + 1}
@@ -99,6 +98,19 @@ export function RecentlyPlayedView({
                 <span className="source-chip" style={{ color: sourceColor(track.source) }}>{sourceShort(track.source)}</span>
                 <div className="track-actions" onClick={(e) => e.stopPropagation()}>
                   {track.duration > 0 && <span className="track-duration">{formatTime(track.duration)}</span>}
+                  {sourceUrl && (
+                    <a
+                      href={sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="icon-pill-btn"
+                      style={{ width: 30, height: 30, border: 'none', background: 'transparent' }}
+                      title="Open original video / song"
+                      aria-label="Open original video or song"
+                    >
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
                   {onDownloadTrack && (
                     <button
                       className="icon-pill-btn"

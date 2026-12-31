@@ -31,8 +31,11 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
   const volumeRef = useRef(0.9);
   const currentTimeRef = useRef(0);
   const pendingYtRef = useRef(null);
+  const currentYtVideoIdRef = useRef(null);
   const ytHostRef = useRef('https://www.youtube.com');
+  const ytPlayerHostRef = useRef('https://www.youtube.com');
   const ytRetriedHostRef = useRef(false);
+  const activeYtReadyDoneRef = useRef(null);
   const isNativeAudioAvailable = useCallback(
     () => typeof window !== 'undefined' && typeof window.SonoraAndroid?.nativePlay === 'function',
     []
@@ -287,10 +290,11 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
   const ensureYtPlayer = useCallback(async (videoId, hostOverride = null) => {
     const YT = await loadYouTubeIframeApi();
     const targetHost = hostOverride || ytHostRef.current;
-    if (ytPlayerRef.current && !hostOverride && typeof ytPlayerRef.current.loadVideoById === 'function') {
+    const hostMismatch = ytPlayerRef.current && ytPlayerHostRef.current !== targetHost;
+    if (ytPlayerRef.current && !hostOverride && !hostMismatch && typeof ytPlayerRef.current.loadVideoById === 'function') {
       return { player: ytPlayerRef.current, created: false };
     }
-    if (hostOverride && ytPlayerRef.current) {
+    if ((hostOverride || hostMismatch) && ytPlayerRef.current) {
       try { ytPlayerRef.current.destroy?.(); } catch { /* ignore */ }
       ytPlayerRef.current = null;
       if (!document.getElementById('sonora-yt-host')) {
@@ -323,9 +327,14 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
         if (settled) return;
         settled = true;
         clearTimeout(readyTimer);
+        if (activeYtReadyDoneRef.current === done) {
+          activeYtReadyDoneRef.current = null;
+        }
         resolve(val);
       };
+      activeYtReadyDoneRef.current = done;
       const readyTimer = setTimeout(() => done(ytPlayerRef.current), 10000);
+      ytPlayerHostRef.current = targetHost;
       const p = new YT.Player('sonora-yt-host', {
         height: '180',
         width: '320',
@@ -381,15 +390,19 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
           onError: (ev) => {
             if (modeRef.current !== 'yt') return;
             const code = Number(ev?.data);
+            const activeId = currentYtVideoIdRef.current || videoId;
             // Automatically retry once on the alternate YouTube embed host for Error 153 / 150 / 101
-            if ((code === 153 || code === 150 || code === 101) && !ytRetriedHostRef.current && videoId) {
+            if ((code === 153 || code === 150 || code === 101) && !ytRetriedHostRef.current && activeId) {
               ytRetriedHostRef.current = true;
               const altHost = targetHost.includes('nocookie')
                 ? 'https://www.youtube.com'
                 : 'https://www.youtube-nocookie.com';
               ytHostRef.current = altHost;
-              pendingYtRef.current = videoId;
-              ensureYtPlayer(videoId, altHost).catch(() => {});
+              pendingYtRef.current = activeId;
+              const prevDone = activeYtReadyDoneRef.current;
+              ensureYtPlayer(activeId, altHost)
+                .then((res) => prevDone?.(res?.player || null))
+                .catch(() => prevDone?.(null));
               return;
             }
             setIsBuffering(false);
@@ -489,6 +502,9 @@ export function useAudio({ onEnded, onError, onPrev, onNext }) {
       try { window.SonoraAndroid.nativeStopEngine?.(); } catch { /* ignore */ }
     }
     modeRef.current = 'yt';
+    currentYtVideoIdRef.current = videoId;
+    ytHostRef.current = 'https://www.youtube.com';
+    ytRetriedHostRef.current = false;
     userPausedRef.current = false;
     try {
       audioRef.current?.pause();
