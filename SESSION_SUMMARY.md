@@ -6,7 +6,10 @@
 - **Project folder:** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora`
 - **GitHub repository:** https://github.com/26u126-design/sonora (`main`)
 - **Live website (GitHub Pages):** https://26u126-design.github.io/sonora/
-- **Latest Android APK:** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora\releases\Sonora-v1.0.0-android-debug.apk` (`5,594,617` bytes, built `2026-12-12 18:49`)
+- **Latest Android APK (Full):** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora\releases\Sonora-v1.0.0-android-debug.apk` (`5,594,617` bytes, built `2026-12-31 19:21`)
+- **Latest Android APK (Lite — Search-Only):** `c:\Users\MUKUNTH S.K\Downloads\gdg itech\sonora\releases\Sonora-Lite-v1.0.0-android-debug.apk` (`5,594,617` bytes, built `2026-12-12 19:36`)
+- **Latest commit on `main`:** `d7f6c99` (2026-12-31)
+- **YouTube Update Summary Doc:** `YOUTUBE_PLUGIN_UPDATE_SUMMARY.md`
 - **Local dev server:** `node server/index.js` → `http://localhost:4170`
 - **Frontend stack:** React 18 + Vite 6 + Lucide icons (`src/`)
 - **Backend stack:** Node.js + Express (`server/`) — **optional** (Android APK runs 100% standalone using `CapacitorHttp`)
@@ -22,12 +25,12 @@
    - Direct JioSaavn v4 search, autocomplete, charts, and pure-JS DES-ECB stream decryption (`crypto-js` key `38346591`) for full-length **320 kbps AAC** (`.m4a`) streams + HD `500×500` artwork.
    - Artist search (`searchArtists`), full artist page (`getArtistPage`: `n_song=50&n_album=50` + `singles` + dedicated/featured playlists), and album/playlist detail (`getCollection`).
    - Smart Unicode-aware 3-pass audio matcher for downloads (handles Devanagari/regional titles, `" - Lyrical"` / `"| Movie"` noise, blocks 1-word generic false positives, verified 7/7 live).
-2. **`ytmusic` (YouTube Music v3.0.0)** — `server/plugins/ytmusic.js`
-   - Direct YouTube Music Innertube (`WEB_REMIX` songs filter) + search suggestions.
+2. **`ytmusic` (YouTube Music v3.1.0)** — `server/plugins/ytmusic.js`
+   - Direct YouTube Music Innertube (`WEB_REMIX` `1.20260206.01.00`, grounded in `YouTube.js v18.3.0`) + search suggestions.
    - Artist search (`searchArtists`), full artist page (`getArtistPage`: top songs, videos/live performances, albums/singles/EPs/featured playlists), and collection browse (`getCollection`).
    - Attaches `channelId` to song results.
-3. **`youtube` (YouTube v3.0.0)** — `server/plugins/youtube.js`
-   - Direct YouTube Innertube search returning **everything verbatim** (songs, trailers, teasers, podcasts, clips), parsing `videoRenderer`, `compactVideoRenderer`, `gridVideoRenderer`, `lockupViewModel`, `richItemRenderer`, and nested `shelfRenderer` items (`12s` timeout).
+3. **`youtube` (YouTube v3.1.0)** — `server/plugins/youtube.js`
+   - Direct YouTube Innertube search (`WEB` `2.20260708.00.00`, grounded in `yt-dlp 2026.12.12`) returning **everything verbatim** (songs, trailers, teasers, podcasts, clips), parsing `videoRenderer`, `compactVideoRenderer`, `gridVideoRenderer`, `lockupViewModel`, `richItemRenderer`, and nested `shelfRenderer` items (`12s` timeout).
    - Full **channel search & browse** (`searchChannels`, `resolveChannelId` for `UC...`/`@handle`/URLs, `getChannel` with automatic continuation pagination up to 120 videos & 200 playlists, plus `getChannelMore` for Load More).
    - Playlist search (`searchPlaylists`, `params: 'EgIQAw=='`) & browse (`getPlaylistVideos`).
    - Attaches `channelId` to video and playlist search results.
@@ -42,9 +45,9 @@
 - **Triple-Mode Audio Engine (`src/hooks/useAudio.js` + `SonoraMediaService.java` + `LocalAudioServer.java`):**
   - **Offline Downloaded Files:** Played directly via native Android `MediaPlayer` using `FileInputStream.getFD()` (`nativePlayLocalFile`) from `Downloads/Sonora/` (plus `LocalAudioServer` loopback `127.0.0.1` `206` Range HTTP fallback) — works in Airplane Mode with zero internet calls.
   - **JioSaavn HD (Online):** Played via native Android `MediaPlayer` inside `SonoraMediaService` (`foregroundServiceType="mediaPlayback"`, `AudioFocusRequest`, `PARTIAL_WAKE_LOCK`) so audio & pill survive app exit and screen off.
-  - **YouTube & YouTube Music (Direct):** Played **strictly from YouTube** via a persistent off-screen **official YouTube IFrame JS API** player (`320×180` viewport at `top: -9999; left: -9999`, omitting `origin: 'https://localhost'`, single `loadVideoById`, error codes surfaced cleanly).
+  - **YouTube & YouTube Music (Direct):** Played **strictly from YouTube** via a persistent off-screen **official YouTube IFrame JS API** player (`320×180` viewport at `top: -9999; left: -9999`, `data-sonora-yt-wrap="true"`, omitting `origin: 'https://localhost'`, `referrerpolicy="strict-origin-when-cross-origin"`, single `loadVideoById`, and automatic `www.youtube.com` ↔ `www.youtube-nocookie.com` embed-host retry on Error `153`/`150`/`101`).
     - **Zero JioSaavn shifting:** YouTube/YT Music tracks are **never** auto-switched to JioSaavn on exit or error.
-    - *(Why IFrame instead of raw `googlevideo.com` URLs? Verified live on a 2-hour Nikhil Kamath podcast: Google returns `206` at `0 KB` & `512 KB`, then `HTTP 403` at `2 MB+` without PO Tokens.)*
+    - *(Why IFrame instead of raw `googlevideo.com` URLs? Re-verified live 2026-12-31 against a 2-hour Nikhil Kamath podcast: `ANDROID_VR`/`VISIONOS`/`TV_DOWNGRADED` return `LOGIN_REQUIRED`, `ANDROID 21.26.364`/`IOS 21.26.4` return `audioUrls: 0` (ciphered/SABR), and `ANDROID 20.10.38` returns `206` at `0 KB` & `512 KB` then `HTTP 403` at `2 MB+` without PO Tokens.)*
   - Live `isNativeAudioAvailable()` check on every play call (prevents stale frame-0 `false` when WebView injects `SonoraAndroid` after mount).
 - **Android 16 Live Camera-Cutout Pill (No PiP):**
   - `android:supportsPictureInPicture="false"` and `onUserLeaveHint()` cleared — **only the pill** shows when exiting Sonora.
@@ -55,6 +58,20 @@
 ---
 
 ## UI, Features & Android-Specific Polish
+- **Sonora Lite Split Build (`VITE_LITE_MODE=true`):**
+  - Separate search-only APK (`releases/Sonora-Lite-v1.0.0-android-debug.apk`) opening straight to `SearchView` with no Discover feed, no playlists/charts, no music Quick Picks, no bottom nav bar (`Sidebar`), and zero startup `discover()` calls.
+  - Full playback, channel/playlist opening when searched, downloads, lyrics, and live camera-cutout pill remain intact.
+- **Full Session Changelog (2026-12-12 → 2026-12-31):**
+  - Built multi-source Channel/Artist browsing (`YouTube`, `YT Music`, `JioSaavn`) with continuation pagination and removed `Playlists` chip from Search.
+  - Fixed Android keyboard overlap (`adjustNothing` + `ime-open`).
+  - Added individual Download buttons everywhere, **Download as Playlist** subfolders, honest `DownloadManager` `BroadcastReceiver` tracking, disk verification (`listDownloadedFiles`), and **Saved vs Downloaded** Library separation.
+  - Built true offline playback via `FileInputStream.getFD()` + `LocalAudioServer` (`127.0.0.1` Range HTTP).
+  - Upgraded notification to Android 16 Live Camera-Cutout Pill (`MediaStyle`, `MediaSession`, `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`, `POST_PROMOTED_NOTIFICATIONS`, monochrome vector icon, PiP disabled).
+  - Removed YouTube → JioSaavn exit shift & fixed podcast IFrame playback (`320×180` viewport, omitted local `origin`, single `loadVideoById`).
+  - Added **Recently Played** list on Discover + dedicated `RecentlyPlayedView` screen.
+  - Deployed publicly to GitHub Pages (`https://26u126-design.github.io/sonora/`) via `.github/workflows/pages.yml` and set GitHub repo About description, website, and topics.
+  - Built **Sonora Lite** search-only APK (`VITE_LITE_MODE=true`).
+  - Grounded plugin update in `yt-dlp 2026.12.12`, `YouTube.js v18.3.0`, `BloomeeTunes v3.2.0+210`, and `bloomee-ext`; bumped `youtube` & `ytmusic` to **`v3.1.0`**, added `youtube-nocookie.com` Error `153`/`150`/`101` fallback, and documented findings in `YOUTUBE_PLUGIN_UPDATE_SUMMARY.md`.
 - **Theme:** Matte charcoal (`#0c0c0f` / `#141418` / `#18181d`), `1px` hairlines, `Inter` font, warm rose accent (`#f43f5e`).
 - **Custom Logo & Android Icons:** Installed across `mipmap-mdpi` / `hdpi` / `xhdpi` / `xxhdpi` / `xxxhdpi`, adaptive icons, `drawable/splash.png`, and `index.html` favicon.
 - **Multi-Source Search (`SearchView.jsx`):**
